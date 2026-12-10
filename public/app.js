@@ -982,11 +982,58 @@ $('#music-form').addEventListener('submit', async e => {
   finally { $('#music-save').disabled = false; }
 });
 
+// ---------- Wetter ----------
+// WMO-Wettercodes -> Text und Symbol
+const WMO = {
+  0: ['Klar', '☀️', '🌙'], 1: ['Überwiegend klar', '🌤️', '🌙'], 2: ['Teilweise bewölkt', '⛅', '☁️'], 3: ['Bewölkt', '☁️', '☁️'],
+  45: ['Nebel', '🌫️'], 48: ['Reifnebel', '🌫️'],
+  51: ['Leichter Nieselregen', '🌦️'], 53: ['Nieselregen', '🌦️'], 55: ['Starker Nieselregen', '🌧️'],
+  56: ['Gefrierender Nieselregen', '🌧️'], 57: ['Gefrierender Nieselregen', '🌧️'],
+  61: ['Leichter Regen', '🌦️'], 63: ['Regen', '🌧️'], 65: ['Starker Regen', '🌧️'],
+  66: ['Gefrierender Regen', '🌧️'], 67: ['Gefrierender Regen', '🌧️'],
+  71: ['Leichter Schneefall', '🌨️'], 73: ['Schneefall', '🌨️'], 75: ['Starker Schneefall', '❄️'], 77: ['Schneegriesel', '🌨️'],
+  80: ['Regenschauer', '🌦️'], 81: ['Regenschauer', '🌧️'], 82: ['Heftige Regenschauer', '⛈️'],
+  85: ['Schneeschauer', '🌨️'], 86: ['Starke Schneeschauer', '❄️'],
+  95: ['Gewitter', '⛈️'], 96: ['Gewitter mit Hagel', '⛈️'], 99: ['Starkes Gewitter mit Hagel', '⛈️'],
+};
+const wmo = (code, day = true) => { const w = WMO[code] || ['Unbekannt', '🌡️']; return { text: w[0], icon: !day && w[2] ? w[2] : w[1] }; };
+const deg = n => `${Math.round(n)}°`;
+
+async function loadWeather() {
+  const box = $('#weather');
+  try {
+    const w = await api('/api/weather');
+    const c = w.current, now = wmo(c.code, c.day);
+    const dayName = (iso, i) => i === 0 ? 'Heute' : i === 1 ? 'Morgen' : new Date(iso + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'short' });
+    box.innerHTML = `
+      <div class="w-now">
+        <span class="w-icon" aria-hidden="true">${now.icon}</span>
+        <div>
+          <div class="w-place">Wetter in ${esc(w.place)}</div>
+          <div class="w-temp">${deg(c.temp)}</div>
+          <div class="w-text">${now.text}</div>
+          <div class="w-meta">Gefühlt ${deg(c.feels)} · Wind ${Math.round(c.wind)} km/h · Luftfeuchte ${Math.round(c.humidity)} %</div>
+        </div>
+      </div>
+      <ol class="w-days">${w.days.map((d, i) => {
+        const x = wmo(d.code);
+        return `<li title="${x.text}"><b>${dayName(d.date, i)}</b><span class="w-dicon" aria-hidden="true">${x.icon}</span>
+          <span class="w-range"><b>${deg(d.max)}</b> / ${deg(d.min)}</span>
+          <small>${d.rain == null ? '' : '💧 ' + d.rain + ' %'}</small><span class="sr-only">${x.text}</span></li>`;
+      }).join('')}</ol>
+      <div class="w-src">Stand ${new Date(w.updated).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr · Daten: Open-Meteo.com</div>`;
+    box.classList.remove('hidden');
+  } catch {
+    box.classList.add('hidden'); // ohne Wetter einfach ausblenden
+  }
+}
+
 // ---------- Start ----------
 (async () => {
   showDates();
   me = (await api('/api/me')).user;
   applyRole();
   if (me) startMailCheck();
+  loadWeather(); setInterval(loadWeather, 15 * 60 * 1000);
   await Promise.all([loadPosts(), loadVideos(), loadImages(), loadMusic()]);
 })();

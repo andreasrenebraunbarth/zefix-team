@@ -160,6 +160,46 @@ function checkAudio(name) {
   return b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WAVE';
 }
 
+// ---------- Wetter (Open-Meteo, kostenlos, ohne Schlüssel) ----------
+// Ort über Umgebungsvariablen änderbar, Standard: München
+const WEATHER = {
+  name: process.env.WEATHER_NAME || 'München',
+  lat: Number(process.env.WEATHER_LAT || 48.137),
+  lon: Number(process.env.WEATHER_LON || 11.575),
+  api: process.env.WEATHER_API || 'https://api.open-meteo.com',
+};
+const WEATHER_TTL = 15 * 60 * 1000; // höchstens alle 15 Minuten neu abfragen
+let weatherCache = null;            // { time, data }
+let weatherPending = null;
+async function getWeather() {
+  if (weatherCache && Date.now() - weatherCache.time < WEATHER_TTL) return weatherCache.data;
+  if (weatherPending) return weatherPending;
+  const q = new URLSearchParams({
+    latitude: WEATHER.lat, longitude: WEATHER.lon, timezone: 'Europe/Berlin', forecast_days: '5',
+    current: 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day,relative_humidity_2m',
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+  });
+  weatherPending = (async () => {
+    try {
+      const r = await fetch(`${WEATHER.api}/v1/forecast?${q}`, { signal: AbortSignal.timeout(8000) });
+      if (!r.ok) throw new Error('Wetterdienst antwortet nicht');
+      const j = await r.json();
+      const c = j.current, d = j.daily;
+      const data = {
+        place: WEATHER.name, updated: new Date().toISOString(),
+        current: { temp: c.temperature_2m, feels: c.apparent_temperature, code: c.weather_code, wind: c.wind_speed_10m, day: !!c.is_day, humidity: c.relative_humidity_2m },
+        days: d.time.map((t, i) => ({ date: t, code: d.weather_code[i], max: d.temperature_2m_max[i], min: d.temperature_2m_min[i], rain: d.precipitation_probability_max[i] })),
+      };
+      weatherCache = { time: Date.now(), data };
+      return data;
+    } catch (e) {
+      if (weatherCache) return weatherCache.data; // lieber alte Daten als gar keine
+      throw new Error('Wetter gerade nicht verfügbar');
+    } finally { weatherPending = null; }
+  })();
+  return weatherPending;
+}
+
 // ---------- Chat ----------
 const MAX_CHAT = 500;           // so viele Nachrichten pro Chat/Gruppe werden aufgehoben
 const ROLES = ['admin', 'team', 'kind'];
@@ -324,6 +364,12 @@ async function api(req, res, url) {
     Object.assign(img, { title: clean(b.title, 120), date, author: user.userid, updated: new Date().toISOString() });
     saveDb(db);
     return send(res, 200, { image: img });
+  }
+
+  // Wetter – für alle
+  if (p === '/api/weather' && method === 'GET') {
+    try { return send(res, 200, await getWeather()); }
+    catch (e) { return send(res, 503, { error: e.message }); }
   }
 
   // Musik – anhören dürfen alle (auch Kinder ohne Login)

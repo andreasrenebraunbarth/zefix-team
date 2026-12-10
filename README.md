@@ -15,6 +15,7 @@ Website für das Zefix Team mit Neuigkeiten, Datum und Bildergalerie.
 - **Neuigkeiten schreibt nur der Admin.** Beiträge haben Titel, **Datum**, Text und ein **Bild** (PNG/JPG/GIF/WEBP, max. 5 MB).
 - **Bilder:** Admin und Team laden unter „Bilder“ Fotos direkt hoch – auch mehrere auf einmal, mit Titel und Datum. Große Handy-Fotos werden automatisch auf max. 2000 Pixel verkleinert. Bilder aus Neuigkeiten erscheinen dort ebenfalls. Alle (auch Kinder) können sie ansehen, Klick = groß.
 - **Videos:** Admin und Team laden Videos hoch (MP4, WEBM, MOV – max. 200 MB) oder fügen einen YouTube-Link ein. Alle (auch Kinder) können sie ansehen. YouTube wird erst nach Klick und über youtube-nocookie.com geladen.
+- **Wetter:** Oben bei den Neuigkeiten: aktuelles Wetter und 5-Tage-Vorhersage (für alle sichtbar). Daten von [Open-Meteo](https://open-meteo.com) – kostenlos, ohne Anmeldung. Der Server fragt höchstens alle 15 Minuten ab; die Browser der Besucher kontaktieren den Wetterdienst nicht.
 - **Musik:** Admin und Team laden **nur MP3- und WAV-Dateien** hoch (max. 100 MB, auch mehrere auf einmal). Der Server prüft dabei auch den Dateiinhalt, nicht nur die Endung. Alle (auch Kinder ohne Login) können zuhören – mit Player-Leiste unten (Play/Pause, vor/zurück, Spulen, Lautstärke), die beim Seitenwechsel weiterläuft.
 - **Chat & Gruppen:**
   - *Team-Chat*: nur Admin und Team.
@@ -46,6 +47,12 @@ ADMIN_PIN=9876 npm start
 ```
 
 Port ändern: `PORT=8080 npm start`
+
+Wetter-Ort ändern (Standard: München), z. B. für Traunstein:
+
+```bash
+WEATHER_NAME=Traunstein WEATHER_LAT=47.868 WEATHER_LON=12.643 npm start
+```
 
 ## Daten
 
