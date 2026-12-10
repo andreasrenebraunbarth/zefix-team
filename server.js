@@ -255,9 +255,9 @@ async function api(req, res, url) {
     return send(res, 200, { posts });
   }
 
-  // Beitrag anlegen – nur Admin und Team
+  // Neuigkeiten schreiben – nur Admin
   if (p === '/api/posts' && method === 'POST') {
-    if (!canEdit) return send(res, 403, { error: 'Keine Berechtigung' });
+    if (!isAdmin) return send(res, 403, { error: 'Nur Admins können Neuigkeiten schreiben' });
     const b = await readBody(req);
     const title = clean(b.title, 120);
     const date = clean(b.date, 10);
@@ -274,7 +274,7 @@ async function api(req, res, url) {
 
   let m = /^\/api\/posts\/([a-f0-9-]{36})$/.exec(p);
   if (m && (method === 'PUT' || method === 'DELETE')) {
-    if (!canEdit) return send(res, 403, { error: 'Keine Berechtigung' });
+    if (!isAdmin) return send(res, 403, { error: 'Nur Admins können Neuigkeiten ändern' });
     const post = db.posts.find(x => x.id === m[1]);
     if (!post) return send(res, 404, { error: 'Beitrag nicht gefunden' });
     if (method === 'DELETE') {

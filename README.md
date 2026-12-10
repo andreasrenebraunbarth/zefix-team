@@ -4,15 +4,15 @@ Website für das Zefix Team mit Neuigkeiten, Datum und Bildergalerie.
 
 ## Rollen
 
-| Rolle      | Login            | News, Bilder, Videos ansehen | Bearbeiten / Hochladen | Team-Chat | Gruppen | Gruppen anlegen | In Gruppe einladen | Benutzer verwalten |
-|------------|------------------|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **Admin**  | User-ID + PIN    | ✅ | ✅ | ✅ schreiben | alle, schreiben | ✅ | ✅ | ✅ |
-| **Team**   | User-ID + PIN    | ✅ | ✅ | ✅ schreiben | eigene, schreiben | ❌ | ✅ (nur eigene Gruppen) | nur Kinder anlegen |
-| **Kind**   | User-ID + PIN (nur für Gruppen nötig) | ✅ (auch ohne Login) | ❌ | ❌ | eingeladene, **nur lesen** | ❌ | ❌ | ❌ |
+| Rolle      | Login            | News, Bilder, Videos ansehen | Neuigkeiten schreiben | Bilder/Videos/Musik hochladen | Team-Chat | Gruppen | Gruppen anlegen | In Gruppe einladen | Benutzer verwalten |
+|------------|------------------|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| **Admin**  | User-ID + PIN    | ✅ | ✅ | ✅ | ✅ schreiben | alle, schreiben | ✅ | ✅ | ✅ |
+| **Team**   | User-ID + PIN    | ✅ | ❌ | ✅ | ✅ schreiben | eigene, schreiben | ❌ | ✅ (nur eigene Gruppen) | nur Kinder anlegen |
+| **Kind**   | User-ID + PIN (nur für Gruppen nötig) | ✅ (auch ohne Login) | ❌ | ❌ | ❌ | eingeladene, **nur lesen** | ❌ | ❌ | ❌ |
 
 - Admins legen neue Benutzer an (User-ID, Name, PIN, Rolle), ändern Rollen, setzen neue PINs und löschen Benutzer.
 - Admin und Team können ihre eigene PIN unter „Mein Konto“ ändern.
-- Beiträge haben Titel, **Datum**, Text und ein **Bild** (PNG/JPG/GIF/WEBP, max. 5 MB).
+- **Neuigkeiten schreibt nur der Admin.** Beiträge haben Titel, **Datum**, Text und ein **Bild** (PNG/JPG/GIF/WEBP, max. 5 MB).
 - **Bilder:** Admin und Team laden unter „Bilder“ Fotos direkt hoch – auch mehrere auf einmal, mit Titel und Datum. Große Handy-Fotos werden automatisch auf max. 2000 Pixel verkleinert. Bilder aus Neuigkeiten erscheinen dort ebenfalls. Alle (auch Kinder) können sie ansehen, Klick = groß.
 - **Videos:** Admin und Team laden Videos hoch (MP4, WEBM, MOV – max. 200 MB) oder fügen einen YouTube-Link ein. Alle (auch Kinder) können sie ansehen. YouTube wird erst nach Klick und über youtube-nocookie.com geladen.
 - **Musik:** Admin und Team laden **nur MP3- und WAV-Dateien** hoch (max. 100 MB, auch mehrere auf einmal). Der Server prüft dabei auch den Dateiinhalt, nicht nur die Endung. Alle (auch Kinder ohne Login) können zuhören – mit Player-Leiste unten (Play/Pause, vor/zurück, Spulen, Lautstärke), die beim Seitenwechsel weiterläuft.

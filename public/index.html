@@ -41,7 +41,7 @@
     <section id="view-news" class="view">
       <div class="view-head">
         <h2>Neuigkeiten</h2>
-        <button id="new-post-btn" class="btn edit-only hidden">+ Neuer Beitrag</button>
+        <button id="new-post-btn" class="btn admin-only hidden">+ Neuer Beitrag</button>
       </div>
       <div id="posts" class="posts"></div>
     </section>
@@ -147,8 +147,8 @@
           <label>PIN (4–8 Ziffern) <input name="pin" type="password" inputmode="numeric" pattern="\d{4,8}" required></label>
           <label>Rolle
             <select name="role">
-              <option value="team">Team – darf Beiträge bearbeiten</option>
-              <option value="admin">Admin – darf alles inkl. Benutzer</option>
+              <option value="team">Team – Bilder, Videos, Musik, Chat, Post</option>
+              <option value="admin">Admin – darf alles inkl. Neuigkeiten und Benutzer</option>
               <option value="kind">Kind – liest in eingeladenen Gruppen mit</option>
             </select>
           </label>

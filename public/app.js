@@ -74,7 +74,7 @@ async function loadPosts() {
 }
 
 function renderPosts() {
-  const canEdit = me && (me.role === 'admin' || me.role === 'team');
+  const canEdit = me && me.role === 'admin'; // Neuigkeiten: nur Admin
   const box = $('#posts');
   box.innerHTML = posts.length ? '' : '<p class="empty">Noch keine Beiträge.</p>';
   for (const p of posts) {
