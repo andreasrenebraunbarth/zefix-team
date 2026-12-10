@@ -13,6 +13,8 @@
     <nav>
       <button class="nav-btn active" data-view="news">Neuigkeiten</button>
       <button class="nav-btn" data-view="gallery">Bilder</button>
+      <button class="nav-btn" data-view="videos">Videos</button>
+      <button class="nav-btn edit-only hidden" data-view="chat">Chat</button>
       <button class="nav-btn edit-only hidden" data-view="team">Mein Konto</button>
       <button class="nav-btn admin-only hidden" data-view="admin">Benutzer</button>
     </nav>
@@ -46,6 +48,28 @@
     <section id="view-gallery" class="view hidden">
       <div class="view-head"><h2>Bilder</h2></div>
       <div id="gallery" class="gallery"></div>
+    </section>
+
+    <!-- Videos -->
+    <section id="view-videos" class="view hidden">
+      <div class="view-head">
+        <h2>Videos</h2>
+        <button id="new-video-btn" class="btn edit-only hidden">+ Neues Video</button>
+      </div>
+      <div id="videos" class="videos"></div>
+    </section>
+
+    <!-- Chat (Admin + Team) -->
+    <section id="view-chat" class="view hidden">
+      <div class="view-head"><h2>Team-Chat</h2></div>
+      <div class="card chat">
+        <div id="chat-list" class="chat-list" aria-live="polite"></div>
+        <form id="chat-form" class="chat-form">
+          <input name="text" maxlength="1000" placeholder="Nachricht schreiben…" autocomplete="off" required>
+          <button class="btn">Senden</button>
+        </form>
+      </div>
+      <p class="hint">Der Chat ist nur für Admin und Team sichtbar.</p>
     </section>
 
     <!-- Mein Konto (Admin + Team) -->
@@ -150,6 +174,27 @@
       <div class="row">
         <button type="button" class="btn ghost" data-close>Abbrechen</button>
         <button class="btn">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Video hinzufügen / bearbeiten -->
+  <dialog id="video-dialog">
+    <form id="video-form" class="form" method="dialog">
+      <h3 id="video-dialog-title">Neues Video</h3>
+      <label>Titel <input name="title" maxlength="120" required></label>
+      <label>Datum <input name="date" type="date" required></label>
+      <div class="source-choice" id="video-source">
+        <label class="check"><input type="radio" name="source" value="file" checked> Video-Datei hochladen</label>
+        <label class="check"><input type="radio" name="source" value="youtube"> YouTube-Link</label>
+      </div>
+      <label id="video-file-wrap">Datei (MP4, WEBM, MOV – max. 200 MB) <input name="file" type="file" accept="video/mp4,video/webm,video/ogg,video/quicktime"></label>
+      <label id="video-yt-wrap" class="hidden">YouTube-Link <input name="youtube" type="url" placeholder="https://www.youtube.com/watch?v=…"></label>
+      <progress id="video-progress" class="hidden" max="100" value="0"></progress>
+      <p class="error" id="video-error"></p>
+      <div class="row">
+        <button type="button" class="btn ghost" data-close>Abbrechen</button>
+        <button class="btn" id="video-save">Speichern</button>
       </div>
     </form>
   </dialog>

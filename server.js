@@ -56,6 +56,8 @@ function saveDb(d) {
   fs.renameSync(tmp, DB_FILE);
 }
 let db = loadDb();
+db.videos ||= [];
+db.chat ||= [];
 
 // ---------- Sessions & Login-Schutz ----------
 const sessions = new Map(); // token -> { userid, expires }
@@ -107,8 +109,39 @@ function saveImage(dataUrl) {
   return name;
 }
 function deleteImage(name) {
-  if (name && /^[a-f0-9]{24}\.(png|jpg|gif|webp)$/.test(name)) fs.rm(path.join(UPLOAD_DIR, name), () => {});
+  if (name && /^[a-f0-9]{24}\.(png|jpg|gif|webp|mp4|webm|ogv|mov)$/.test(name)) fs.rm(path.join(UPLOAD_DIR, name), () => {});
 }
+
+// ---------- Videos ----------
+const MAX_VIDEO = 200 * 1024 * 1024; // 200 MB
+const VIDEO_TYPES = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/ogg': 'ogv', 'video/quicktime': 'mov' };
+function youtubeId(link) {
+  const m = /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/.exec(String(link || ''));
+  return m ? m[1] : null;
+}
+// Video-Datei direkt auf die Platte streamen (nicht im Speicher halten)
+function saveVideoStream(req, type) {
+  return new Promise((resolve, reject) => {
+    const ext = VIDEO_TYPES[type];
+    if (!ext) return reject(new Error('Video muss MP4, WEBM, OGG oder MOV sein'));
+    if (Number(req.headers['content-length'] || 0) > MAX_VIDEO) return reject(new Error('Video ist größer als 200 MB'));
+    const name = crypto.randomBytes(12).toString('hex') + '.' + ext;
+    const file = path.join(UPLOAD_DIR, name);
+    const out = fs.createWriteStream(file);
+    let size = 0, failed = false;
+    const fail = msg => { if (failed) return; failed = true; out.destroy(); fs.rm(file, () => {}); req.destroy(); reject(new Error(msg)); };
+    req.on('data', c => { size += c.length; if (size > MAX_VIDEO) fail('Video ist größer als 200 MB'); });
+    req.on('error', () => fail('Upload abgebrochen'));
+    req.on('aborted', () => fail('Upload abgebrochen'));
+    out.on('error', () => fail('Speichern fehlgeschlagen'));
+    out.on('finish', () => { if (!failed) size ? resolve(name) : fail('Leere Datei'); });
+    req.pipe(out);
+  });
+}
+
+// ---------- Chat ----------
+const MAX_CHAT = 500;           // so viele Nachrichten werden aufgehoben
+const lastMsg = new Map();      // userid -> Zeitpunkt der letzten Nachricht (gegen Spam)
 
 // ---------- API ----------
 async function api(req, res, url) {
@@ -118,8 +151,22 @@ async function api(req, res, url) {
   const canEdit = user && (user.role === 'admin' || user.role === 'team');
   const isAdmin = user && user.role === 'admin';
 
+  const ctype = (req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+
+  // Video-Datei hochladen – nur Admin und Team (Titel und Datum in der Adresse)
+  if (p === '/api/videos/upload' && method === 'POST') {
+    if (!canEdit) return send(res, 403, { error: 'Keine Berechtigung' });
+    const title = clean(url.searchParams.get('title'), 120), date = clean(url.searchParams.get('date'), 10);
+    if (!title) return send(res, 400, { error: 'Titel fehlt' });
+    if (!validDate(date)) return send(res, 400, { error: 'Datum ungültig' });
+    const file = await saveVideoStream(req, ctype);
+    const video = { id: crypto.randomUUID(), title, date, file, youtube: null, author: user.userid, updated: new Date().toISOString() };
+    db.videos.push(video); saveDb(db);
+    return send(res, 201, { video });
+  }
+
   // Schutz gegen fremde Seiten (CSRF): schreibende Anfragen nur als JSON
-  if (method !== 'GET' && !(req.headers['content-type'] || '').startsWith('application/json'))
+  if (method !== 'GET' && ctype !== 'application/json')
     return send(res, 415, { error: 'JSON erwartet' });
 
   if (p === '/api/me' && method === 'GET')
@@ -206,6 +253,73 @@ async function api(req, res, url) {
     return send(res, 200, { ok: true });
   }
 
+  // Videos – ansehen dürfen alle (auch Kinder ohne Login)
+  if (p === '/api/videos' && method === 'GET') {
+    const videos = [...db.videos].sort((a, b) => b.date.localeCompare(a.date) || b.updated.localeCompare(a.updated));
+    return send(res, 200, { videos });
+  }
+  // YouTube-Link hinzufügen – nur Admin und Team
+  if (p === '/api/videos' && method === 'POST') {
+    if (!canEdit) return send(res, 403, { error: 'Keine Berechtigung' });
+    const b = await readBody(req);
+    const title = clean(b.title, 120), date = clean(b.date, 10), yt = youtubeId(b.youtube);
+    if (!title) return send(res, 400, { error: 'Titel fehlt' });
+    if (!validDate(date)) return send(res, 400, { error: 'Datum ungültig' });
+    if (!yt) return send(res, 400, { error: 'Kein gültiger YouTube-Link' });
+    const video = { id: crypto.randomUUID(), title, date, file: null, youtube: yt, author: user.userid, updated: new Date().toISOString() };
+    db.videos.push(video); saveDb(db);
+    return send(res, 201, { video });
+  }
+  m = /^\/api\/videos\/([a-f0-9-]{36})$/.exec(p);
+  if (m && (method === 'PUT' || method === 'DELETE')) {
+    if (!canEdit) return send(res, 403, { error: 'Keine Berechtigung' });
+    const video = db.videos.find(x => x.id === m[1]);
+    if (!video) return send(res, 404, { error: 'Video nicht gefunden' });
+    if (method === 'DELETE') {
+      deleteImage(video.file);
+      db.videos = db.videos.filter(x => x !== video); saveDb(db);
+      return send(res, 200, { ok: true });
+    }
+    const b = await readBody(req);
+    const title = clean(b.title, 120), date = clean(b.date, 10);
+    if (!title) return send(res, 400, { error: 'Titel fehlt' });
+    if (!validDate(date)) return send(res, 400, { error: 'Datum ungültig' });
+    Object.assign(video, { title, date, author: user.userid, updated: new Date().toISOString() });
+    saveDb(db);
+    return send(res, 200, { video });
+  }
+
+  // Team-Chat – nur für eingeloggte Admins und Team-Mitglieder
+  if (p === '/api/chat') {
+    if (!canEdit) return send(res, 403, { error: 'Bitte einloggen' });
+    if (method === 'GET') {
+      const after = url.searchParams.get('after');
+      const i = after ? db.chat.findIndex(x => x.id === after) : -1;
+      const messages = i >= 0 ? db.chat.slice(i + 1) : db.chat.slice(-100);
+      return send(res, 200, { messages, ids: db.chat.map(x => x.id) });
+    }
+    if (method === 'POST') {
+      const text = clean((await readBody(req)).text, 1000);
+      if (!text) return send(res, 400, { error: 'Nachricht ist leer' });
+      if (Date.now() - (lastMsg.get(user.userid) || 0) < 1000) return send(res, 429, { error: 'Nicht so schnell 🙂' });
+      lastMsg.set(user.userid, Date.now());
+      const msg = { id: crypto.randomUUID(), userid: user.userid, name: user.name, role: user.role, text, time: new Date().toISOString() };
+      db.chat.push(msg);
+      if (db.chat.length > MAX_CHAT) db.chat = db.chat.slice(-MAX_CHAT);
+      saveDb(db);
+      return send(res, 201, { message: msg });
+    }
+  }
+  m = /^\/api\/chat\/([a-f0-9-]{36})$/.exec(p);
+  if (m && method === 'DELETE') {
+    if (!canEdit) return send(res, 403, { error: 'Bitte einloggen' });
+    const msg = db.chat.find(x => x.id === m[1]);
+    if (!msg) return send(res, 404, { error: 'Nachricht nicht gefunden' });
+    if (!isAdmin && msg.userid !== user.userid) return send(res, 403, { error: 'Nur eigene Nachrichten löschen' });
+    db.chat = db.chat.filter(x => x !== msg); saveDb(db);
+    return send(res, 200, { ok: true });
+  }
+
   // Benutzerverwaltung – nur Admin
   if (p === '/api/users') {
     if (!isAdmin) return send(res, 403, { error: 'Nur für Admins' });
@@ -259,7 +373,28 @@ async function api(req, res, url) {
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.ico': 'image/x-icon',
+  '.mp4': 'video/mp4', '.webm': 'video/webm', '.ogv': 'video/ogg', '.mov': 'video/quicktime',
 };
+// Videos in Stücken ausliefern (Range), damit man vor- und zurückspulen kann
+function serveVideo(req, res, rel) {
+  const file = path.normalize(path.join(UPLOAD_DIR, rel));
+  if (!file.startsWith(UPLOAD_DIR + path.sep)) { res.writeHead(403); return res.end(); }
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Nicht gefunden'); }
+    const type = MIME[path.extname(file).toLowerCase()];
+    const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (!m || (m[1] === '' && m[2] === '')) {
+      res.writeHead(200, { 'Content-Type': type, 'Content-Length': st.size, 'Accept-Ranges': 'bytes' });
+      return fs.createReadStream(file).pipe(res);
+    }
+    let start = m[1] === '' ? st.size - Number(m[2]) : Number(m[1]);
+    let end = m[1] === '' || m[2] === '' ? st.size - 1 : Math.min(Number(m[2]), st.size - 1);
+    if (start < 0) start = 0;
+    if (start > end || start >= st.size) { res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); return res.end(); }
+    res.writeHead(206, { 'Content-Type': type, 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Accept-Ranges': 'bytes' });
+    fs.createReadStream(file, { start, end }).pipe(res);
+  });
+}
 function serveFile(res, base, rel) {
   const file = path.normalize(path.join(base, rel));
   if (!file.startsWith(base + path.sep)) { res.writeHead(403); return res.end(); }
@@ -273,11 +408,14 @@ function serveFile(res, base, rel) {
 const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'");
+  res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob: https://i.ytimg.com; media-src 'self' blob:; frame-src https://www.youtube-nocookie.com; style-src 'self' 'unsafe-inline'");
   const url = new URL(req.url, 'http://localhost');
   try {
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
-    if (url.pathname.startsWith('/uploads/')) return serveFile(res, UPLOAD_DIR, url.pathname.slice(9));
+    if (url.pathname.startsWith('/uploads/')) {
+      const rel = url.pathname.slice(9);
+      return /\.(mp4|webm|ogv|mov)$/i.test(rel) ? serveVideo(req, res, rel) : serveFile(res, UPLOAD_DIR, rel);
+    }
     return serveFile(res, PUBLIC_DIR, url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
   } catch (e) {
     send(res, 400, { error: e.message || 'Fehler' });
