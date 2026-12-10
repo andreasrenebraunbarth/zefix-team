@@ -146,3 +146,22 @@ footer { text-align: center; color: var(--muted); padding: 2rem 1rem 3rem; font-
 .hero { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: .5rem; }
 .hero-art.mascot { width: min(560px, 90vw); max-width: none; }
 .hero p { margin-top: 0; }
+
+/* Veranstalter (unten) */
+.veranstalter { max-width: 1100px; margin: 3rem auto 0; padding: 0 1.5rem; }
+.veranstalter h2 { text-align: center; margin-bottom: 2rem; }
+.veranstalter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 300px)); gap: 2rem; justify-content: center; }
+.v-card {
+  position: relative; display: block; background: #fff; color: var(--ink); text-decoration: none;
+  border: 3px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); padding: 2.2rem 1.5rem 1.4rem;
+  transition: transform .15s, box-shadow .15s;
+}
+.v-card:hover { transform: translate(-2px, -2px); box-shadow: 8px 8px 0 var(--ink); }
+.v-tag {
+  position: absolute; top: -14px; left: 14px; background: var(--ink); color: #fff;
+  font: 700 .75rem/1 ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; padding: .45rem .6rem;
+}
+.v-card img { display: block; height: 40px; width: auto; margin-bottom: 1.2rem; }
+.v-card h3 { font-size: 1.6rem; margin-bottom: .3rem; }
+.v-card p { margin: 0 0 .8rem; color: #3a3a52; }
+.v-link { font-family: ui-monospace, monospace; color: #1f7a8c; font-size: .9rem; }
