@@ -21,6 +21,11 @@ Website für das Zefix Team mit Neuigkeiten, Datum und Bildergalerie.
   - Admin und Team laden Team-Mitglieder und Kinder in Gruppen ein – direkt im Einladen-Fenster kann auch ein neuer Kinder-Login angelegt werden.
   - Schreiben dürfen nur Admin und Team. Kinder lesen in ihren Gruppen mit.
   - Eigene Nachrichten kann man löschen, Admins alle. Pro Chat werden die letzten 500 Nachrichten aufgehoben.
+- **Post (interne Nachrichten):**
+  - Wie E-Mail, aber nur innerhalb der Website – es werden keine echten E-Mails verschickt.
+  - Admin und Team schreiben an einzelne Personen, „Alle Team“, „Alle Kinder“ oder ganze Gruppen und können antworten.
+  - Kinder bekommen Nachrichten in ihren Posteingang und lesen sie, schreiben aber selbst keine.
+  - Ungelesene Nachrichten werden im Menü als Zahl angezeigt. Jeder kann Nachrichten aus seinem Postfach löschen.
 
 ## Starten
 
@@ -44,7 +49,7 @@ Port ändern: `PORT=8080 npm start`
 ## Daten
 
 Alle Daten liegen im Ordner `data/` (wird nicht ins Git-Repository übernommen):
-- `data/db.json` – Benutzer (PINs nur verschlüsselt/gehasht), Beiträge, Bilder, Videos, Gruppen und Chat
+- `data/db.json` – Benutzer (PINs nur verschlüsselt/gehasht), Beiträge, Bilder, Videos, Gruppen, Chat und Post
 - `data/uploads/` – hochgeladene Bilder und Videos
 
 Für ein Backup einfach den Ordner `data/` kopieren.

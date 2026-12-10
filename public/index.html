@@ -15,6 +15,7 @@
       <button class="nav-btn" data-view="gallery">Bilder</button>
       <button class="nav-btn" data-view="videos">Videos</button>
       <button class="nav-btn login-only hidden" data-view="chat">Chat &amp; Gruppen</button>
+      <button class="nav-btn login-only hidden" data-view="mail">Post <span id="mail-badge" class="count hidden"></span></button>
       <button class="nav-btn edit-only hidden" data-view="team">Mein Konto</button>
       <button class="nav-btn admin-only hidden" data-view="admin">Benutzer</button>
     </nav>
@@ -92,6 +93,20 @@
           <p id="chat-readonly" class="chat-readonly hidden">👀 Hier können nur Admin und Team schreiben – du kannst mitlesen.</p>
         </div>
       </div>
+    </section>
+
+    <!-- Interne Post (eingeloggt) -->
+    <section id="view-mail" class="view hidden">
+      <div class="view-head">
+        <h2>Post</h2>
+        <button id="new-mail-btn" class="btn edit-only hidden">✉️ Neue Nachricht</button>
+      </div>
+      <div class="mail-tabs">
+        <button class="tab active" data-box="inbox">Posteingang <span id="inbox-count" class="count hidden"></span></button>
+        <button class="tab edit-only hidden" data-box="sent">Gesendet</button>
+      </div>
+      <div id="mail-list" class="mail-list card"></div>
+      <p class="hint">Interne Nachrichten bleiben auf dieser Website – es werden keine echten E-Mails verschickt.</p>
     </section>
 
     <!-- Mein Konto (Admin + Team) -->
@@ -258,6 +273,44 @@
       <div class="row">
         <button type="button" class="btn ghost" data-close>Abbrechen</button>
         <button class="btn" id="images-save">Hochladen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Nachricht lesen -->
+  <dialog id="mail-read" class="mail-dialog">
+    <div class="form">
+      <h3 id="mr-subject"></h3>
+      <div class="mail-meta">
+        <div><b>Von:</b> <span id="mr-from"></span></div>
+        <div><b>An:</b> <span id="mr-to"></span></div>
+        <div><b>Datum:</b> <span id="mr-time"></span></div>
+      </div>
+      <div id="mr-text" class="mail-text"></div>
+      <div class="row">
+        <button type="button" class="btn danger" id="mr-delete">Löschen</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" data-close>Schließen</button>
+        <button type="button" class="btn hidden" id="mr-reply">Antworten</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Nachricht schreiben -->
+  <dialog id="mail-write" class="mail-dialog">
+    <form id="mail-form" class="form" method="dialog">
+      <h3>Neue Nachricht</h3>
+      <div class="field">
+        <b>An</b>
+        <div id="mw-quick" class="quick"></div>
+        <div id="mw-to" class="recipients"></div>
+      </div>
+      <label>Betreff <input name="subject" maxlength="150" required></label>
+      <label>Nachricht <textarea name="text" rows="8" maxlength="5000" required></textarea></label>
+      <p class="error" id="mw-error"></p>
+      <div class="row">
+        <button type="button" class="btn ghost" data-close>Abbrechen</button>
+        <button class="btn" id="mw-send">Senden</button>
       </div>
     </form>
   </dialog>

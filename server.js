@@ -60,6 +60,7 @@ db.videos ||= [];
 db.chat ||= [];
 db.groups ||= [];
 db.images ||= [];
+db.mails ||= [];
 for (const m of db.chat) m.room ||= 'team'; // alte Nachrichten gehören zum Team-Chat
 
 // ---------- Sessions & Login-Schutz ----------
@@ -292,6 +293,55 @@ async function api(req, res, url) {
     Object.assign(img, { title: clean(b.title, 120), date, author: user.userid, updated: new Date().toISOString() });
     saveDb(db);
     return send(res, 200, { image: img });
+  }
+
+  // ---------- Interne Post ----------
+  // Admin und Team schreiben an alle; Kinder empfangen und lesen nur.
+  const mailView = x => ({
+    ...x, readBy: undefined, deletedBy: undefined,
+    fromInfo: memberInfo(x.from) || { userid: x.from, name: x.fromName, role: '' },
+    toInfo: x.to.map(id => memberInfo(id) || { userid: id, name: id, role: '' }),
+    unread: x.to.includes(user.userid) && !x.readBy.includes(user.userid),
+  });
+  if (p === '/api/mail' && method === 'GET') {
+    if (!user) return send(res, 401, { error: 'Bitte einloggen' });
+    const box = url.searchParams.get('box') === 'sent' ? 'sent' : 'inbox';
+    const list = db.mails.filter(x => !x.deletedBy.includes(user.userid) &&
+      (box === 'sent' ? x.from === user.userid : x.to.includes(user.userid)));
+    const unread = db.mails.filter(x => x.to.includes(user.userid) && !x.readBy.includes(user.userid) && !x.deletedBy.includes(user.userid)).length;
+    return send(res, 200, { mails: list.slice().reverse().map(mailView), unread });
+  }
+  if (p === '/api/mail' && method === 'POST') {
+    if (!isStaff(user)) return send(res, 403, { error: 'Nur Admin und Team können Nachrichten schreiben' });
+    const b = await readBody(req);
+    const to = [...new Set(Array.isArray(b.to) ? b.to.map(x => clean(x, 30)) : [])].filter(id => db.users.some(u => u.userid === id));
+    const subject = clean(b.subject, 150), text = clean(b.text, 5000);
+    if (!to.length) return send(res, 400, { error: 'Bitte mindestens einen Empfänger auswählen' });
+    if (to.length > 100) return send(res, 400, { error: 'Höchstens 100 Empfänger' });
+    if (!subject) return send(res, 400, { error: 'Betreff fehlt' });
+    if (!text) return send(res, 400, { error: 'Nachricht ist leer' });
+    if (Date.now() - (lastMsg.get(user.userid) || 0) < 1000) return send(res, 429, { error: 'Nicht so schnell 🙂' });
+    lastMsg.set(user.userid, Date.now());
+    const mail = { id: crypto.randomUUID(), from: user.userid, fromName: user.name, to, subject, text, time: new Date().toISOString(), readBy: [], deletedBy: [] };
+    db.mails.push(mail); saveDb(db);
+    return send(res, 201, { mail: mailView(mail) });
+  }
+  m = /^\/api\/mail\/([a-f0-9-]{36})(\/read)?$/.exec(p);
+  if (m && ((method === 'POST' && m[2]) || (method === 'DELETE' && !m[2]))) {
+    if (!user) return send(res, 401, { error: 'Bitte einloggen' });
+    const mail = db.mails.find(x => x.id === m[1]);
+    if (!mail || (mail.from !== user.userid && !mail.to.includes(user.userid))) return send(res, 404, { error: 'Nachricht nicht gefunden' });
+    if (method === 'POST') {
+      if (mail.to.includes(user.userid) && !mail.readBy.includes(user.userid)) { mail.readBy.push(user.userid); saveDb(db); }
+      return send(res, 200, { ok: true });
+    }
+    if (!mail.deletedBy.includes(user.userid)) mail.deletedBy.push(user.userid);
+    // Wenn alle Beteiligten sie gelöscht haben, ganz entfernen
+    const everyone = new Set([mail.from, ...mail.to]);
+    if ([...everyone].every(id => mail.deletedBy.includes(id) || !db.users.some(u => u.userid === id)))
+      db.mails = db.mails.filter(x => x !== mail);
+    saveDb(db);
+    return send(res, 200, { ok: true });
   }
 
   // Eigene PIN ändern – Admin und Team

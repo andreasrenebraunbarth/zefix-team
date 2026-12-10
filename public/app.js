@@ -62,6 +62,7 @@ function show(view) {
   $$('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === view));
   if (view === 'admin') loadUsers();
   if (view === 'chat') startChat(); else stopChat();
+  if (view === 'mail') loadMail();
 }
 $$('[data-view]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); show(b.dataset.view); }));
 
@@ -281,9 +282,10 @@ $('#login-form').addEventListener('submit', async e => {
     $('#login-dialog').close();
     toast(`Hallo ${me.name}!`);
     applyRole();
+    startMailCheck();
   } catch (err) { $('#login-error').textContent = err.message; }
 });
-$('#logout-btn').onclick = async () => { await api('/api/logout', 'POST', {}); me = null; stopChat(); applyRole(); toast('Ausgeloggt'); };
+$('#logout-btn').onclick = async () => { await api('/api/logout', 'POST', {}); me = null; stopChat(); stopMailCheck(); applyRole(); toast('Ausgeloggt'); };
 $$('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 
 // ---------- PIN ändern ----------
@@ -674,10 +676,134 @@ $('#kid-form').addEventListener('submit', async e => {
   } catch (err) { $('#invite-error').textContent = err.message; }
 });
 
+// ---------- Interne Post ----------
+let mailBox = 'inbox';
+let mails = [];
+let mailTimer = null;
+const fmtTime = iso => new Date(iso).toLocaleString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const person = i => `${esc(i.name)}${i.role === 'kind' ? ' (Kind)' : ''}`;
+
+function setUnread(n) {
+  for (const el of [$('#mail-badge'), $('#inbox-count')]) { el.textContent = n; el.classList.toggle('hidden', !n); }
+}
+
+async function loadMail() {
+  if (!me) return;
+  try {
+    const data = await api(`/api/mail?box=${mailBox}`);
+    mails = data.mails; setUnread(data.unread);
+    renderMail();
+  } catch (err) { toast(err.message); }
+}
+
+async function checkUnread() {
+  if (!me) return;
+  try { setUnread((await api('/api/mail?box=inbox')).unread); } catch {}
+}
+function startMailCheck() { stopMailCheck(); checkUnread(); mailTimer = setInterval(checkUnread, 30000); }
+function stopMailCheck() { clearInterval(mailTimer); mailTimer = null; setUnread(0); }
+
+function renderMail() {
+  const box = $('#mail-list');
+  box.innerHTML = mails.length ? '' : `<p class="empty">${mailBox === 'sent' ? 'Noch nichts gesendet.' : 'Keine Nachrichten. 📭'}</p>`;
+  for (const m of mails) {
+    const row = document.createElement('button');
+    row.className = 'mail-row' + (m.unread ? ' unread' : '');
+    const who = mailBox === 'sent' ? 'An: ' + m.toInfo.map(person).join(', ') : person(m.fromInfo);
+    row.innerHTML = `<span class="mail-icon">${m.unread ? '✉️' : '📄'}</span>
+      <span class="mail-who">${who}</span>
+      <span class="mail-subj"><b>${esc(m.subject)}</b> <span class="mail-snip">– ${esc(m.text.slice(0, 80))}</span></span>
+      <time>${fmtTime(m.time)}</time>`;
+    row.onclick = () => openMail(m);
+    box.appendChild(row);
+  }
+}
+
+$$('.mail-tabs .tab').forEach(t => t.onclick = () => {
+  mailBox = t.dataset.box;
+  $$('.mail-tabs .tab').forEach(x => x.classList.toggle('active', x === t));
+  loadMail();
+});
+
+let openMailItem = null;
+async function openMail(m) {
+  openMailItem = m;
+  $('#mr-subject').textContent = m.subject;
+  $('#mr-from').innerHTML = person(m.fromInfo);
+  $('#mr-to').innerHTML = m.toInfo.map(person).join(', ');
+  $('#mr-time').textContent = fmtTime(m.time);
+  $('#mr-text').textContent = m.text;
+  const staff = me.role === 'admin' || me.role === 'team';
+  $('#mr-reply').classList.toggle('hidden', !(staff && m.fromInfo.userid !== me.userid));
+  $('#mail-read').showModal();
+  if (m.unread) { try { await api(`/api/mail/${m.id}/read`, 'POST', {}); m.unread = false; renderMail(); checkUnread(); } catch {} }
+}
+$('#mr-delete').onclick = async () => {
+  if (!openMailItem || !confirm('Nachricht löschen?')) return;
+  try { await api(`/api/mail/${openMailItem.id}`, 'DELETE', {}); $('#mail-read').close(); toast('Gelöscht'); loadMail(); }
+  catch (err) { toast(err.message); }
+};
+$('#mr-reply').onclick = () => {
+  const m = openMailItem; $('#mail-read').close();
+  const quote = m.text.split('\n').map(l => '> ' + l).join('\n');
+  openWrite([m.fromInfo.userid], (m.subject.startsWith('Re: ') ? '' : 'Re: ') + m.subject, `\n\n${m.fromInfo.name} schrieb am ${fmtTime(m.time)}:\n${quote}`);
+};
+
+// Schreiben (Admin und Team)
+async function openWrite(to = [], subject = '', text = '') {
+  const f = $('#mail-form');
+  f.reset(); $('#mw-error').textContent = '';
+  f.subject.value = subject; f.text.value = text;
+  let users = [], groups = [];
+  try {
+    users = (await api('/api/members')).users.filter(u => u.userid !== me.userid);
+    groups = (await api('/api/rooms')).rooms.filter(r => r.type === 'group');
+  } catch (err) { toast(err.message); return; }
+  const box = $('#mw-to'); box.innerHTML = '';
+  for (const [role, label] of [['team', 'Team'], ['admin', 'Admin'], ['kind', 'Kinder']]) {
+    const list = users.filter(u => u.role === role);
+    if (!list.length) continue;
+    const fs = document.createElement('fieldset');
+    fs.innerHTML = `<legend>${label}</legend>` + list.map(u =>
+      `<label class="check"><input type="checkbox" name="to" value="${esc(u.userid)}" data-role="${role}" ${to.includes(u.userid) ? 'checked' : ''}> ${esc(u.name)}</label>`).join('');
+    box.appendChild(fs);
+  }
+  // Schnellauswahl: ganze Rollen oder Gruppen
+  const quick = $('#mw-quick'); quick.innerHTML = '';
+  const addQuick = (label, ids) => {
+    if (!ids.length) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = label;
+    b.onclick = () => box.querySelectorAll('input[name=to]').forEach(c => { if (ids.includes(c.value)) c.checked = true; });
+    quick.appendChild(b);
+  };
+  addQuick('+ Alle Team', users.filter(u => u.role !== 'kind').map(u => u.userid));
+  addQuick('+ Alle Kinder', users.filter(u => u.role === 'kind').map(u => u.userid));
+  for (const g of groups) addQuick('+ 👥 ' + g.name, (g.members || []).map(x => x.userid));
+  if (!users.length) box.innerHTML = '<p class="empty">Noch keine anderen Benutzer.</p>';
+  $('#mail-write').showModal();
+  (to.length ? f.text : f.subject).focus();
+  if (to.length) f.text.setSelectionRange(0, 0);
+}
+$('#new-mail-btn').onclick = () => openWrite();
+
+$('#mail-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target;
+  const to = [...$$('#mw-to input[name=to]:checked')].map(c => c.value);
+  $('#mw-send').disabled = true;
+  try {
+    await api('/api/mail', 'POST', { to, subject: f.subject.value, text: f.text.value });
+    $('#mail-write').close(); toast('Gesendet ✔');
+    if ($('#view-mail').classList.contains('hidden') === false) loadMail();
+  } catch (err) { $('#mw-error').textContent = err.message; }
+  finally { $('#mw-send').disabled = false; }
+});
+
 // ---------- Start ----------
 (async () => {
   showDates();
   me = (await api('/api/me')).user;
   applyRole();
+  if (me) startMailCheck();
   await Promise.all([loadPosts(), loadVideos(), loadImages()]);
 })();
