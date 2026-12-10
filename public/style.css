@@ -141,3 +141,8 @@ footer { text-align: center; color: var(--muted); padding: 2rem 1rem 3rem; font-
 }
 @media (prefers-reduced-motion: reduce) { .hero-art.mascot { animation: none; } }
 .brand-logo { object-fit: contain; }
+
+/* Oben: Maskottchen groß und mittig, Text darunter */
+.hero { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: .5rem; }
+.hero-art.mascot { width: min(560px, 90vw); max-width: none; }
+.hero p { margin-top: 0; }
