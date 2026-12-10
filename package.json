@@ -1,0 +1,9 @@
+{
+  "name": "zefix-team",
+  "version": "1.0.0",
+  "description": "Website für das Zefix Team – Rollen Admin, Team und Kinder",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}

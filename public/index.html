@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zefix Team</title>
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#" data-view="news"><img src="logo.svg" alt="" width="44" height="44"><span>Zefix Team</span></a>
+    <nav>
+      <button class="nav-btn active" data-view="news">Neuigkeiten</button>
+      <button class="nav-btn" data-view="gallery">Bilder</button>
+      <button class="nav-btn edit-only hidden" data-view="team">Mein Konto</button>
+      <button class="nav-btn admin-only hidden" data-view="admin">Benutzer</button>
+    </nav>
+    <div class="who">
+      <span id="today" class="today"></span>
+      <span id="role-badge" class="badge kinder">Kinder-Ansicht</span>
+      <button id="login-btn" class="btn small">Login</button>
+      <button id="logout-btn" class="btn small ghost hidden">Logout</button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="hero-text">
+      <h1>Servus beim <em>Zefix Team</em>!</h1>
+      <p>Neuigkeiten, Termine und die schönsten Bilder – alles an einem Ort.</p>
+    </div>
+    <img class="hero-art" src="hero.svg" alt="Bunte Berglandschaft mit Sonne">
+  </section>
+
+  <main>
+    <!-- Neuigkeiten -->
+    <section id="view-news" class="view">
+      <div class="view-head">
+        <h2>Neuigkeiten</h2>
+        <button id="new-post-btn" class="btn edit-only hidden">+ Neuer Beitrag</button>
+      </div>
+      <div id="posts" class="posts"></div>
+    </section>
+
+    <!-- Bilder -->
+    <section id="view-gallery" class="view hidden">
+      <div class="view-head"><h2>Bilder</h2></div>
+      <div id="gallery" class="gallery"></div>
+    </section>
+
+    <!-- Mein Konto (Admin + Team) -->
+    <section id="view-team" class="view hidden">
+      <div class="view-head"><h2>Mein Konto</h2></div>
+      <div class="card narrow">
+        <p>Eingeloggt als <strong id="me-name"></strong> (<span id="me-userid"></span>) · Rolle: <strong id="me-role"></strong></p>
+        <form id="pin-form" class="form">
+          <h3>PIN ändern</h3>
+          <label>Alte PIN <input name="oldPin" type="password" inputmode="numeric" pattern="\d{4,8}" required></label>
+          <label>Neue PIN (4–8 Ziffern) <input name="newPin" type="password" inputmode="numeric" pattern="\d{4,8}" required></label>
+          <button class="btn">PIN speichern</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Benutzer (nur Admin) -->
+    <section id="view-admin" class="view hidden">
+      <div class="view-head"><h2>Benutzer verwalten</h2></div>
+      <div class="admin-grid">
+        <form id="user-form" class="card form">
+          <h3>Benutzer hinzufügen</h3>
+          <label>User-ID <input name="userid" required pattern="[a-zA-Z0-9._\-]{2,30}" placeholder="z. B. maria"></label>
+          <label>Name <input name="name" placeholder="z. B. Maria Huber"></label>
+          <label>PIN (4–8 Ziffern) <input name="pin" type="password" inputmode="numeric" pattern="\d{4,8}" required></label>
+          <label>Rolle
+            <select name="role">
+              <option value="team">Team – darf Beiträge bearbeiten</option>
+              <option value="admin">Admin – darf alles inkl. Benutzer</option>
+            </select>
+          </label>
+          <button class="btn">Hinzufügen</button>
+        </form>
+        <div class="card">
+          <h3>Alle Benutzer</h3>
+          <table class="users">
+            <thead><tr><th>User-ID</th><th>Name</th><th>Rolle</th><th>Seit</th><th></th></tr></thead>
+            <tbody id="user-list"></tbody>
+          </table>
+          <p class="hint">Kinder brauchen keinen Login – sie sehen die Seite ohne Bearbeiten.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>© <span id="year"></span> Zefix Team · <span id="footer-date"></span></p>
+  </footer>
+
+  <!-- Login -->
+  <dialog id="login-dialog">
+    <form id="login-form" class="form" method="dialog">
+      <h3>Login für Admin &amp; Team</h3>
+      <label>User-ID <input name="userid" autocomplete="username" required></label>
+      <label>PIN <input name="pin" type="password" inputmode="numeric" autocomplete="current-password" required></label>
+      <p class="error" id="login-error"></p>
+      <div class="row">
+        <button type="button" class="btn ghost" data-close>Abbrechen</button>
+        <button class="btn">Einloggen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Beitrag bearbeiten -->
+  <dialog id="post-dialog">
+    <form id="post-form" class="form" method="dialog">
+      <h3 id="post-dialog-title">Neuer Beitrag</h3>
+      <label>Titel <input name="title" maxlength="120" required></label>
+      <label>Datum <input name="date" type="date" required></label>
+      <label>Text <textarea name="text" rows="6" maxlength="5000"></textarea></label>
+      <label>Bild (PNG, JPG, GIF, WEBP – max. 5 MB) <input name="image" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></label>
+      <img id="post-preview" class="preview hidden" alt="Vorschau">
+      <label class="check hidden" id="remove-image-wrap"><input type="checkbox" name="removeImage"> Bild entfernen</label>
+      <p class="error" id="post-error"></p>
+      <div class="row">
+        <button type="button" class="btn ghost" data-close>Abbrechen</button>
+        <button class="btn">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Bild groß -->
+  <dialog id="lightbox" class="lightbox"><img alt=""><p></p></dialog>
+
+  <div id="toast" class="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
