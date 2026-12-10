@@ -165,7 +165,3 @@ footer { text-align: center; color: var(--muted); padding: 2rem 1rem 3rem; font-
 .v-card h3 { font-size: 1.6rem; margin-bottom: .3rem; }
 .v-card p { margin: 0 0 .8rem; color: #3a3a52; }
 .v-link { font-family: ui-monospace, monospace; color: #1f7a8c; font-size: .9rem; }
-.v-textlogo {
-  display: inline-flex; align-items: center; height: 40px; margin-bottom: 1.2rem; padding: 0 .8rem;
-  border: 2px solid var(--ink); font: 800 1rem/1 system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase;
-}
