@@ -5,7 +5,7 @@ let me = null;
 let posts = [];
 let editingId = null;
 
-const ROLE_LABEL = { admin: 'Admin', team: 'Team' };
+const ROLE_LABEL = { admin: 'Admin', team: 'Team', kind: 'Kind' };
 const fmtDate = (iso, opts = { day: 'numeric', month: 'long', year: 'numeric' }) =>
   new Date(iso.length === 10 ? iso + 'T12:00:00' : iso).toLocaleDateString('de-DE', opts);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -41,6 +41,7 @@ function applyRole() {
   const canEdit = me && (me.role === 'admin' || me.role === 'team');
   $$('.edit-only').forEach(e => e.classList.toggle('hidden', !canEdit));
   $$('.admin-only').forEach(e => e.classList.toggle('hidden', !(me && me.role === 'admin')));
+  $$('.login-only').forEach(e => e.classList.toggle('hidden', !me));
   $('#login-btn').classList.toggle('hidden', !!me);
   $('#logout-btn').classList.toggle('hidden', !me);
   const badge = $('#role-badge');
@@ -208,6 +209,7 @@ async function loadUsers() {
         <td><select data-role="${esc(u.userid)}">
           <option value="team" ${u.role === 'team' ? 'selected' : ''}>Team</option>
           <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
+          <option value="kind" ${u.role === 'kind' ? 'selected' : ''}>Kind</option>
         </select></td>
         <td>${fmtDate(u.created, { day: 'numeric', month: 'numeric', year: 'numeric' })}</td>
         <td class="actions">
@@ -361,27 +363,77 @@ $('#video-form').addEventListener('submit', async e => {
   finally { $('#video-save').disabled = false; }
 });
 
-// ---------- Chat ----------
+// ---------- Chat & Gruppen ----------
 let chatTimer = null;
 let chatLast = null;
+let rooms = [];
+let roomId = null;      // aktuell geöffneter Chat ('team' oder Gruppen-ID)
+let pollCount = 0;
+const isStaff = () => me && (me.role === 'admin' || me.role === 'team');
+const currentRoom = () => rooms.find(r => r.id === roomId);
 
 function chatTime(iso) {
   const d = new Date(iso), today = new Date().toDateString() === d.toDateString();
   return d.toLocaleString('de-DE', today ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
+async function loadRooms() {
+  rooms = (await api('/api/rooms')).rooms;
+  if (!rooms.some(r => r.id === roomId)) roomId = rooms[0] ? rooms[0].id : null;
+  renderRooms();
+}
+
+function renderRooms() {
+  const ul = $('#room-list');
+  ul.innerHTML = rooms.length ? '' : '<li class="empty">Du bist noch in keiner Gruppe.</li>';
+  for (const r of rooms) {
+    const li = document.createElement('li');
+    li.innerHTML = `<button class="room${r.id === roomId ? ' active' : ''}">
+      <span class="room-icon">${r.type === 'team' ? '💬' : '👥'}</span>
+      <span class="room-name">${esc(r.name)}</span>
+      ${r.type === 'group' ? `<span class="room-count">${r.count}</span>` : ''}</button>`;
+    li.firstElementChild.onclick = () => openRoom(r.id);
+    ul.appendChild(li);
+  }
+  renderRoomHeader();
+}
+
+function renderRoomHeader() {
+  const r = currentRoom();
+  const isGroup = r && r.type === 'group';
+  $('#room-title').textContent = r ? r.name : 'Kein Chat';
+  $('#room-info').textContent = !r ? '' : r.type === 'team'
+    ? 'Nur für Admin und Team'
+    : r.members ? r.members.map(m => m.name + (m.role === 'kind' ? ' (Kind)' : '')).join(', ') : `${r.count} Mitglieder`;
+  $('#invite-btn').classList.toggle('hidden', !(isGroup && r.write));
+  $('#rename-group-btn').classList.toggle('hidden', !(isGroup && me.role === 'admin'));
+  $('#delete-group-btn').classList.toggle('hidden', !(isGroup && me.role === 'admin'));
+  $('#chat-form').classList.toggle('hidden', !(r && r.write));
+  $('#chat-readonly').classList.toggle('hidden', !(r && !r.write));
+}
+
+function openRoom(id) {
+  roomId = id;
+  chatLast = null;
+  $('#chat-list').innerHTML = '';
+  renderRooms();
+  pollChat().then(() => { const l = $('#chat-list'); l.scrollTop = l.scrollHeight; });
+}
+
 function addChatMessages(msgs) {
   const list = $('#chat-list');
   const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
+  const r = currentRoom();
   for (const m of msgs) {
     if (list.querySelector(`[data-id="${m.id}"]`)) continue;
     const mine = me && m.userid === me.userid;
     const el = document.createElement('div');
     el.className = 'msg' + (mine ? ' mine' : '');
     el.dataset.id = m.id;
+    const canDel = r && r.write && (mine || me.role === 'admin');
     el.innerHTML = `
       <div class="msg-head"><b>${esc(m.name)}</b> <span class="badge ${esc(m.role)}">${ROLE_LABEL[m.role] || ''}</span> <time>${chatTime(m.time)}</time>
-        ${mine || (me && me.role === 'admin') ? `<button class="msg-del" title="Löschen" aria-label="Nachricht löschen">✕</button>` : ''}</div>
+        ${canDel ? `<button class="msg-del" title="Löschen" aria-label="Nachricht löschen">✕</button>` : ''}</div>
       <div class="msg-text">${esc(m.text)}</div>`;
     const del = el.querySelector('.msg-del');
     if (del) del.onclick = async () => {
@@ -391,28 +443,38 @@ function addChatMessages(msgs) {
     list.appendChild(el);
     chatLast = m.id;
   }
-  if (!list.children.length) list.innerHTML = '<p class="empty">Noch keine Nachrichten. Schreib die erste!</p>';
+  if (!list.querySelector('.msg')) list.innerHTML = '<p class="empty">Noch keine Nachrichten.</p>';
   else list.querySelector('.empty')?.remove();
   if (atBottom || msgs.some(m => me && m.userid === me.userid)) list.scrollTop = list.scrollHeight;
 }
 
 async function pollChat() {
+  if (!roomId) { $('#chat-list').innerHTML = '<p class="empty">Hier gibt es noch nichts zu lesen.</p>'; return; }
+  const room = roomId;
   try {
-    const { messages, ids } = await api('/api/chat' + (chatLast ? `?after=${chatLast}` : ''));
-    // Nachrichten entfernen, die woanders gelöscht wurden
+    const { messages, ids } = await api(`/api/chat?room=${encodeURIComponent(room)}` + (chatLast ? `&after=${chatLast}` : ''));
+    if (room !== roomId) return; // inzwischen anderen Chat geöffnet
     const keep = new Set(ids);
     $$('#chat-list .msg').forEach(el => { if (!keep.has(el.dataset.id)) el.remove(); });
     if (chatLast && !keep.has(chatLast)) { chatLast = null; $('#chat-list').innerHTML = ''; return pollChat(); }
     addChatMessages(messages);
-  } catch { /* nächster Versuch beim nächsten Takt */ }
+  } catch {
+    // Kein Zugang mehr (z. B. aus Gruppe entfernt) -> Liste neu laden
+    await loadRooms().catch(() => {});
+  }
 }
 
-function startChat() {
+async function tick() {
+  // alle 15 s auch die Gruppenliste auffrischen (neue Einladungen)
+  if (++pollCount % 5 === 0) { const before = roomId; await loadRooms().catch(() => {}); if (roomId !== before) return openRoom(roomId); }
+  pollChat();
+}
+
+async function startChat() {
   if (chatTimer || !me) return;
-  const list = $('#chat-list');
-  list.innerHTML = ''; chatLast = null;
-  pollChat().then(() => { list.scrollTop = list.scrollHeight; });
-  chatTimer = setInterval(pollChat, 3000);
+  try { await loadRooms(); } catch (err) { toast(err.message); return; }
+  openRoom(roomId);
+  chatTimer = setInterval(tick, 3000);
 }
 function stopChat() { clearInterval(chatTimer); chatTimer = null; }
 
@@ -420,13 +482,97 @@ $('#chat-form').addEventListener('submit', async e => {
   e.preventDefault();
   const input = e.target.text;
   const text = input.value.trim();
-  if (!text) return;
+  if (!text || !roomId) return;
   try {
-    const { message } = await api('/api/chat', 'POST', { text });
+    const { message } = await api('/api/chat', 'POST', { room: roomId, text });
     input.value = '';
     addChatMessages([message]);
   } catch (err) { toast(err.message); }
   input.focus();
+});
+
+// Gruppen verwalten (nur Admin)
+$('#new-group-btn').onclick = async () => {
+  const name = prompt('Name der neuen Gruppe:');
+  if (!name || !name.trim()) return;
+  try {
+    const { group } = await api('/api/groups', 'POST', { name });
+    await loadRooms(); openRoom(group.id); toast('Gruppe angelegt ✔');
+  } catch (err) { toast(err.message); }
+};
+$('#rename-group-btn').onclick = async () => {
+  const r = currentRoom(); if (!r) return;
+  const name = prompt('Neuer Name der Gruppe:', r.name);
+  if (!name || !name.trim()) return;
+  try { await api(`/api/groups/${r.id}`, 'PUT', { name }); await loadRooms(); toast('Umbenannt ✔'); }
+  catch (err) { toast(err.message); }
+};
+$('#delete-group-btn').onclick = async () => {
+  const r = currentRoom(); if (!r) return;
+  if (!confirm(`Gruppe „${r.name}“ mit allen Nachrichten löschen?`)) return;
+  try { await api(`/api/groups/${r.id}`, 'DELETE', {}); roomId = null; await loadRooms(); openRoom(roomId); toast('Gruppe gelöscht'); }
+  catch (err) { toast(err.message); }
+};
+
+// Einladen (Admin und Team)
+async function renderInvite() {
+  const r = currentRoom(); if (!r) return;
+  $('#invite-group').textContent = r.name;
+  const members = r.members || [];
+  const ul = $('#member-list');
+  ul.innerHTML = '';
+  for (const m of members) {
+    const li = document.createElement('li');
+    const canRemove = me.role === 'admin' || m.role === 'kind' || m.userid === me.userid;
+    li.innerHTML = `<span>${esc(m.name)} <small>(${esc(m.userid)})</small></span> <span class="badge ${esc(m.role)}">${ROLE_LABEL[m.role]}</span>
+      ${canRemove ? `<button class="btn small danger">Entfernen</button>` : ''}`;
+    const b = li.querySelector('button');
+    if (b) b.onclick = async () => {
+      try { await api(`/api/groups/${r.id}/members/${encodeURIComponent(m.userid)}`, 'DELETE', {}); await refreshInvite(); }
+      catch (err) { $('#invite-error').textContent = err.message; }
+    };
+    ul.appendChild(li);
+  }
+  const { users } = await api('/api/members');
+  const inGroup = new Set(members.map(m => m.userid));
+  const free = users.filter(u => !inGroup.has(u.userid));
+  const sel = $('#invite-select');
+  sel.innerHTML = free.length ? '' : '<option value="">Alle sind schon dabei</option>';
+  for (const [role, label] of [['kind', 'Kinder'], ['team', 'Team'], ['admin', 'Admin']]) {
+    const list = free.filter(u => u.role === role);
+    if (!list.length) continue;
+    const og = document.createElement('optgroup'); og.label = label;
+    for (const u of list) { const o = document.createElement('option'); o.value = u.userid; o.textContent = `${u.name} (${u.userid})`; og.appendChild(o); }
+    sel.appendChild(og);
+  }
+}
+async function refreshInvite() {
+  const id = roomId;
+  await loadRooms();
+  if (roomId !== id) { $('#invite-dialog').close(); return openRoom(roomId); } // z. B. selbst entfernt
+  await renderInvite();
+}
+$('#invite-btn').onclick = async () => {
+  $('#invite-error').textContent = '';
+  $('#kid-form').reset();
+  try { await renderInvite(); $('#invite-dialog').showModal(); } catch (err) { toast(err.message); }
+};
+$('#invite-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const userid = $('#invite-select').value;
+  if (!userid) return;
+  try { await api(`/api/groups/${roomId}/members`, 'POST', { userid }); $('#invite-error').textContent = ''; await refreshInvite(); toast('Eingeladen ✔'); }
+  catch (err) { $('#invite-error').textContent = err.message; }
+});
+$('#kid-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    const { user } = await api('/api/users', 'POST', { userid: f.userid.value, name: f.name.value, pin: f.pin.value, role: 'kind' });
+    await api(`/api/groups/${roomId}/members`, 'POST', { userid: user.userid });
+    f.reset(); $('#invite-error').textContent = '';
+    await refreshInvite(); toast(`${user.name} angelegt und eingeladen ✔`);
+  } catch (err) { $('#invite-error').textContent = err.message; }
 });
 
 // ---------- Start ----------

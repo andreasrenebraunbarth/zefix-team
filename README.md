@@ -4,18 +4,23 @@ Website für das Zefix Team mit Neuigkeiten, Datum und Bildergalerie.
 
 ## Rollen
 
-| Rolle      | Login                | Ansehen (News, Bilder, Videos) | Bearbeiten / Hochladen | Chat | Benutzer verwalten |
-|------------|----------------------|:------:|:------:|:----:|:------------------:|
-| **Admin**  | User-ID + PIN        | ✅     | ✅     | ✅   | ✅                 |
-| **Team**   | User-ID + PIN        | ✅     | ✅     | ✅   | ❌                 |
-| **Kinder** | kein Login nötig     | ✅     | ❌     | ❌   | ❌                 |
+| Rolle      | Login            | News, Bilder, Videos ansehen | Bearbeiten / Hochladen | Team-Chat | Gruppen | Gruppen anlegen | In Gruppe einladen | Benutzer verwalten |
+|------------|------------------|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| **Admin**  | User-ID + PIN    | ✅ | ✅ | ✅ schreiben | alle, schreiben | ✅ | ✅ | ✅ |
+| **Team**   | User-ID + PIN    | ✅ | ✅ | ✅ schreiben | eigene, schreiben | ❌ | ✅ (nur eigene Gruppen) | nur Kinder anlegen |
+| **Kind**   | User-ID + PIN (nur für Gruppen nötig) | ✅ (auch ohne Login) | ❌ | ❌ | eingeladene, **nur lesen** | ❌ | ❌ | ❌ |
 
 - Admins legen neue Benutzer an (User-ID, Name, PIN, Rolle), ändern Rollen, setzen neue PINs und löschen Benutzer.
 - Admin und Team können ihre eigene PIN unter „Mein Konto“ ändern.
 - Beiträge haben Titel, **Datum**, Text und ein **Bild** (PNG/JPG/GIF/WEBP, max. 5 MB).
 - Alle Bilder erscheinen zusätzlich unter „Bilder“ als Galerie (Klick = groß).
 - **Videos:** Admin und Team laden Videos hoch (MP4, WEBM, MOV – max. 200 MB) oder fügen einen YouTube-Link ein. Alle (auch Kinder) können sie ansehen. YouTube wird erst nach Klick und über youtube-nocookie.com geladen.
-- **Team-Chat:** nur für eingeloggte Admins und Team-Mitglieder. Jeder kann eigene Nachrichten löschen, Admins alle. Die letzten 500 Nachrichten werden aufgehoben.
+- **Chat & Gruppen:**
+  - *Team-Chat*: nur Admin und Team.
+  - *Gruppen*: nur der Admin legt sie an, benennt sie um oder löscht sie.
+  - Admin und Team laden Team-Mitglieder und Kinder in Gruppen ein – direkt im Einladen-Fenster kann auch ein neuer Kinder-Login angelegt werden.
+  - Schreiben dürfen nur Admin und Team. Kinder lesen in ihren Gruppen mit.
+  - Eigene Nachrichten kann man löschen, Admins alle. Pro Chat werden die letzten 500 Nachrichten aufgehoben.
 
 ## Starten
 
@@ -39,7 +44,7 @@ Port ändern: `PORT=8080 npm start`
 ## Daten
 
 Alle Daten liegen im Ordner `data/` (wird nicht ins Git-Repository übernommen):
-- `data/db.json` – Benutzer (PINs nur verschlüsselt/gehasht), Beiträge, Videos und Chat
+- `data/db.json` – Benutzer (PINs nur verschlüsselt/gehasht), Beiträge, Videos, Gruppen und Chat
 - `data/uploads/` – hochgeladene Bilder und Videos
 
 Für ein Backup einfach den Ordner `data/` kopieren.

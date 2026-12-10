@@ -58,6 +58,8 @@ function saveDb(d) {
 let db = loadDb();
 db.videos ||= [];
 db.chat ||= [];
+db.groups ||= [];
+for (const m of db.chat) m.room ||= 'team'; // alte Nachrichten gehören zum Team-Chat
 
 // ---------- Sessions & Login-Schutz ----------
 const sessions = new Map(); // token -> { userid, expires }
@@ -140,7 +142,23 @@ function saveVideoStream(req, type) {
 }
 
 // ---------- Chat ----------
-const MAX_CHAT = 500;           // so viele Nachrichten werden aufgehoben
+const MAX_CHAT = 500;           // so viele Nachrichten pro Chat/Gruppe werden aufgehoben
+const ROLES = ['admin', 'team', 'kind'];
+const isStaff = u => !!u && (u.role === 'admin' || u.role === 'team');
+const memberInfo = id => { const u = db.users.find(x => x.userid === id); return u ? { userid: u.userid, name: u.name, role: u.role } : null; };
+// Wer darf in welchem Chat lesen / schreiben?
+//   'team'     = Team-Chat: nur Admin und Team
+//   Gruppen-ID = Gruppe: Admin immer; Team und Kinder nur, wenn eingeladen.
+//                Schreiben dürfen nur Admin und Team, Kinder lesen nur.
+function roomAccess(user, room) {
+  if (!user) return null;
+  if (room === 'team') return isStaff(user) ? { read: true, write: true, group: null } : null;
+  const g = db.groups.find(x => x.id === room);
+  if (!g) return null;
+  const member = g.members.includes(user.userid);
+  if (user.role !== 'admin' && !member) return null;
+  return { read: true, write: isStaff(user), group: g };
+}
 const lastMsg = new Map();      // userid -> Zeitpunkt der letzten Nachricht (gegen Spam)
 
 // ---------- API ----------
@@ -289,53 +307,135 @@ async function api(req, res, url) {
     return send(res, 200, { video });
   }
 
-  // Team-Chat – nur für eingeloggte Admins und Team-Mitglieder
+  // Chats & Gruppen, die ich sehen darf
+  if (p === '/api/rooms' && method === 'GET') {
+    if (!user) return send(res, 401, { error: 'Bitte einloggen' });
+    const rooms = [];
+    if (isStaff(user)) rooms.push({ id: 'team', name: 'Team-Chat', type: 'team', write: true });
+    for (const g of db.groups) {
+      const a = roomAccess(user, g.id);
+      if (!a) continue;
+      rooms.push({
+        id: g.id, name: g.name, type: 'group', write: a.write,
+        // Mitgliederliste nur für Admin und Team
+        members: isStaff(user) ? g.members.map(memberInfo).filter(Boolean) : undefined,
+        count: g.members.length,
+      });
+    }
+    return send(res, 200, { rooms });
+  }
+
+  // Gruppen anlegen / umbenennen / löschen – nur Admin
+  if (p === '/api/groups' && method === 'POST') {
+    if (!isAdmin) return send(res, 403, { error: 'Nur Admins können Gruppen anlegen' });
+    const name = clean((await readBody(req)).name, 60);
+    if (!name) return send(res, 400, { error: 'Gruppenname fehlt' });
+    const g = { id: crypto.randomUUID(), name, members: [user.userid], created: new Date().toISOString(), createdBy: user.userid };
+    db.groups.push(g); saveDb(db);
+    return send(res, 201, { group: g });
+  }
+  m = /^\/api\/groups\/([a-f0-9-]{36})$/.exec(p);
+  if (m && (method === 'PUT' || method === 'DELETE')) {
+    if (!isAdmin) return send(res, 403, { error: 'Nur Admins können Gruppen ändern' });
+    const g = db.groups.find(x => x.id === m[1]);
+    if (!g) return send(res, 404, { error: 'Gruppe nicht gefunden' });
+    if (method === 'DELETE') {
+      db.groups = db.groups.filter(x => x !== g);
+      db.chat = db.chat.filter(x => x.room !== g.id);
+      saveDb(db);
+      return send(res, 200, { ok: true });
+    }
+    const name = clean((await readBody(req)).name, 60);
+    if (!name) return send(res, 400, { error: 'Gruppenname fehlt' });
+    g.name = name; saveDb(db);
+    return send(res, 200, { group: g });
+  }
+
+  // In Gruppe einladen / aus Gruppe entfernen – Admin und Team (Team nur in eigenen Gruppen)
+  m = /^\/api\/groups\/([a-f0-9-]{36})\/members(?:\/([a-zA-Z0-9._-]{2,30}))?$/.exec(p);
+  if (m && (method === 'POST' || method === 'DELETE')) {
+    const a = roomAccess(user, m[1]);
+    if (!a || !a.write) return send(res, 403, { error: 'Nur Admin und Team können einladen' });
+    const g = a.group;
+    if (method === 'POST') {
+      const id = clean((await readBody(req)).userid, 30);
+      const u = db.users.find(x => x.userid === id);
+      if (!u) return send(res, 404, { error: 'Benutzer nicht gefunden' });
+      if (!g.members.includes(u.userid)) { g.members.push(u.userid); saveDb(db); }
+      return send(res, 200, { members: g.members.map(memberInfo).filter(Boolean) });
+    }
+    const id = m[2];
+    const u = db.users.find(x => x.userid === id);
+    if (!isAdmin && u && u.role !== 'kind' && u.userid !== user.userid)
+      return send(res, 403, { error: 'Team kann nur Kinder entfernen' });
+    g.members = g.members.filter(x => x !== id); saveDb(db);
+    return send(res, 200, { members: g.members.map(memberInfo).filter(Boolean) });
+  }
+
+  // Alle Personen (zum Einladen) – Admin und Team
+  if (p === '/api/members' && method === 'GET') {
+    if (!isStaff(user)) return send(res, 403, { error: 'Keine Berechtigung' });
+    return send(res, 200, { users: db.users.map(u => memberInfo(u.userid)) });
+  }
+
+  // Nachrichten lesen / schreiben
   if (p === '/api/chat') {
-    if (!canEdit) return send(res, 403, { error: 'Bitte einloggen' });
+    if (!user) return send(res, 401, { error: 'Bitte einloggen' });
     if (method === 'GET') {
+      const room = url.searchParams.get('room') || 'team';
+      if (!roomAccess(user, room)) return send(res, 403, { error: 'Kein Zugang zu diesem Chat' });
+      const all = db.chat.filter(x => x.room === room);
       const after = url.searchParams.get('after');
-      const i = after ? db.chat.findIndex(x => x.id === after) : -1;
-      const messages = i >= 0 ? db.chat.slice(i + 1) : db.chat.slice(-100);
-      return send(res, 200, { messages, ids: db.chat.map(x => x.id) });
+      const i = after ? all.findIndex(x => x.id === after) : -1;
+      const messages = i >= 0 ? all.slice(i + 1) : all.slice(-100);
+      return send(res, 200, { messages, ids: all.map(x => x.id) });
     }
     if (method === 'POST') {
-      const text = clean((await readBody(req)).text, 1000);
+      const b = await readBody(req);
+      const room = clean(b.room, 36) || 'team';
+      const a = roomAccess(user, room);
+      if (!a) return send(res, 403, { error: 'Kein Zugang zu diesem Chat' });
+      if (!a.write) return send(res, 403, { error: 'Hier können nur Admin und Team schreiben' });
+      const text = clean(b.text, 1000);
       if (!text) return send(res, 400, { error: 'Nachricht ist leer' });
       if (Date.now() - (lastMsg.get(user.userid) || 0) < 1000) return send(res, 429, { error: 'Nicht so schnell 🙂' });
       lastMsg.set(user.userid, Date.now());
-      const msg = { id: crypto.randomUUID(), userid: user.userid, name: user.name, role: user.role, text, time: new Date().toISOString() };
+      const msg = { id: crypto.randomUUID(), room, userid: user.userid, name: user.name, role: user.role, text, time: new Date().toISOString() };
       db.chat.push(msg);
-      if (db.chat.length > MAX_CHAT) db.chat = db.chat.slice(-MAX_CHAT);
+      const inRoom = db.chat.filter(x => x.room === room);
+      if (inRoom.length > MAX_CHAT) { const drop = new Set(inRoom.slice(0, inRoom.length - MAX_CHAT)); db.chat = db.chat.filter(x => !drop.has(x)); }
       saveDb(db);
       return send(res, 201, { message: msg });
     }
   }
   m = /^\/api\/chat\/([a-f0-9-]{36})$/.exec(p);
   if (m && method === 'DELETE') {
-    if (!canEdit) return send(res, 403, { error: 'Bitte einloggen' });
     const msg = db.chat.find(x => x.id === m[1]);
     if (!msg) return send(res, 404, { error: 'Nachricht nicht gefunden' });
+    const a = roomAccess(user, msg.room);
+    if (!a || !a.write) return send(res, 403, { error: 'Keine Berechtigung' });
     if (!isAdmin && msg.userid !== user.userid) return send(res, 403, { error: 'Nur eigene Nachrichten löschen' });
     db.chat = db.chat.filter(x => x !== msg); saveDb(db);
     return send(res, 200, { ok: true });
   }
 
-  // Benutzerverwaltung – nur Admin
+  // Benutzerverwaltung – Admin; Team darf nur Kinder-Logins anlegen
   if (p === '/api/users') {
-    if (!isAdmin) return send(res, 403, { error: 'Nur für Admins' });
-    if (method === 'GET') return send(res, 200, { users: db.users.map(publicUser) });
-    if (method === 'POST') {
+    if (method === 'POST' && isStaff(user)) {
       const b = await readBody(req);
       const userid = clean(b.userid, 30), pin = clean(b.pin, 8), role = b.role, name = clean(b.name, 60);
+      if (!isAdmin && role !== 'kind') return send(res, 403, { error: 'Team kann nur Kinder anlegen' });
       if (!validUserid(userid)) return send(res, 400, { error: 'User-ID: 2–30 Zeichen (Buchstaben, Zahlen, . _ -)' });
       if (!validPin(pin)) return send(res, 400, { error: 'PIN muss 4–8 Ziffern haben' });
-      if (!['admin', 'team'].includes(role)) return send(res, 400, { error: 'Rolle muss Admin oder Team sein' });
+      if (!ROLES.includes(role)) return send(res, 400, { error: 'Rolle muss Admin, Team oder Kind sein' });
       if (db.users.some(x => x.userid.toLowerCase() === userid.toLowerCase()))
         return send(res, 409, { error: 'User-ID gibt es schon' });
       const u = { userid, role, name: name || userid, created: new Date().toISOString(), ...hashPin(pin) };
       db.users.push(u); saveDb(db);
       return send(res, 201, { user: publicUser(u) });
     }
+    if (!isAdmin) return send(res, 403, { error: 'Nur für Admins' });
+    if (method === 'GET') return send(res, 200, { users: db.users.map(publicUser) });
   }
   m = /^\/api\/users\/([a-zA-Z0-9._-]{2,30})$/.exec(p);
   if (m && (method === 'PUT' || method === 'DELETE')) {
@@ -347,13 +447,14 @@ async function api(req, res, url) {
       if (u.userid === user.userid) return send(res, 400, { error: 'Du kannst dich nicht selbst löschen' });
       if (u.role === 'admin' && admins <= 1) return send(res, 400, { error: 'Der letzte Admin kann nicht gelöscht werden' });
       db.users = db.users.filter(x => x !== u);
+      for (const g of db.groups) g.members = g.members.filter(x => x !== u.userid);
       for (const [t, s] of sessions) if (s.userid === u.userid) sessions.delete(t);
       saveDb(db);
       return send(res, 200, { ok: true });
     }
     const b = await readBody(req);
     if (b.role !== undefined) {
-      if (!['admin', 'team'].includes(b.role)) return send(res, 400, { error: 'Rolle muss Admin oder Team sein' });
+      if (!ROLES.includes(b.role)) return send(res, 400, { error: 'Rolle muss Admin, Team oder Kind sein' });
       if (u.role === 'admin' && b.role !== 'admin' && admins <= 1) return send(res, 400, { error: 'Es muss mindestens einen Admin geben' });
       u.role = b.role;
     }
