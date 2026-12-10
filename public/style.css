@@ -165,3 +165,16 @@ footer { text-align: center; color: var(--muted); padding: 2rem 1rem 3rem; font-
 .v-card h3 { font-size: 1.6rem; margin-bottom: .3rem; }
 .v-card p { margin: 0 0 .8rem; color: #3a3a52; }
 .v-link { font-family: ui-monospace, monospace; color: #1f7a8c; font-size: .9rem; }
+
+/* Kopfzeile kompakt auf dem Handy: Zeile 1 = Logo + Login, Zeile 2 = Menü */
+@media (max-width: 800px) {
+  .top { display: grid; grid-template-columns: 1fr auto; gap: .4rem .5rem; padding: .5rem .9rem; }
+  .brand { font-size: 1.1rem; gap: .4rem; }
+  .brand img { width: 36px; height: 36px; }
+  .who { flex-wrap: nowrap; gap: .4rem; grid-column: 2; grid-row: 1; }
+  .badge { font-size: .72rem; padding: .2rem .55rem; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  nav { grid-column: 1 / -1; grid-row: 2; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: .2rem; }
+  nav::-webkit-scrollbar { display: none; }
+  .nav-btn { padding: .35rem .65rem; white-space: nowrap; font-size: .88rem; }
+  .who .btn.small { padding: .35rem .7rem; }
+}
