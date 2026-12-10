@@ -59,6 +59,7 @@ let db = loadDb();
 db.videos ||= [];
 db.chat ||= [];
 db.groups ||= [];
+db.images ||= [];
 for (const m of db.chat) m.room ||= 'team'; // alte Nachrichten gehören zum Team-Chat
 
 // ---------- Sessions & Login-Schutz ----------
@@ -258,6 +259,39 @@ async function api(req, res, url) {
     Object.assign(post, { title, text: clean(b.text, 5000), date, author: user.userid, updated: new Date().toISOString() });
     saveDb(db);
     return send(res, 200, { post });
+  }
+
+  // Bilder (Galerie) – ansehen dürfen alle, hochladen/ändern nur Admin und Team
+  if (p === '/api/images' && method === 'GET') {
+    const images = [...db.images].sort((a, b) => b.date.localeCompare(a.date) || b.updated.localeCompare(a.updated));
+    return send(res, 200, { images });
+  }
+  if (p === '/api/images' && method === 'POST') {
+    if (!canEdit) return send(res, 403, { error: 'Keine Berechtigung' });
+    const b = await readBody(req);
+    const title = clean(b.title, 120), date = clean(b.date, 10);
+    if (!validDate(date)) return send(res, 400, { error: 'Datum ungültig' });
+    if (!b.image) return send(res, 400, { error: 'Bild fehlt' });
+    const img = { id: crypto.randomUUID(), title, date, file: saveImage(b.image), author: user.userid, updated: new Date().toISOString() };
+    db.images.push(img); saveDb(db);
+    return send(res, 201, { image: img });
+  }
+  m = /^\/api\/images\/([a-f0-9-]{36})$/.exec(p);
+  if (m && (method === 'PUT' || method === 'DELETE')) {
+    if (!canEdit) return send(res, 403, { error: 'Keine Berechtigung' });
+    const img = db.images.find(x => x.id === m[1]);
+    if (!img) return send(res, 404, { error: 'Bild nicht gefunden' });
+    if (method === 'DELETE') {
+      deleteImage(img.file);
+      db.images = db.images.filter(x => x !== img); saveDb(db);
+      return send(res, 200, { ok: true });
+    }
+    const b = await readBody(req);
+    const date = clean(b.date, 10);
+    if (!validDate(date)) return send(res, 400, { error: 'Datum ungültig' });
+    Object.assign(img, { title: clean(b.title, 120), date, author: user.userid, updated: new Date().toISOString() });
+    saveDb(db);
+    return send(res, 200, { image: img });
   }
 
   // Eigene PIN ändern – Admin und Team

@@ -46,7 +46,10 @@
 
     <!-- Bilder -->
     <section id="view-gallery" class="view hidden">
-      <div class="view-head"><h2>Bilder</h2></div>
+      <div class="view-head">
+        <h2>Bilder</h2>
+        <button id="new-images-btn" class="btn edit-only hidden">+ Bilder hochladen</button>
+      </div>
       <div id="gallery" class="gallery"></div>
     </section>
 
@@ -240,6 +243,23 @@
       <p class="error" id="invite-error"></p>
       <div class="row"><button type="button" class="btn ghost" data-close>Fertig</button></div>
     </div>
+  </dialog>
+
+  <!-- Bilder hochladen / bearbeiten -->
+  <dialog id="images-dialog">
+    <form id="images-form" class="form" method="dialog">
+      <h3 id="images-dialog-title">Bilder hochladen</h3>
+      <label>Titel / Beschreibung <input name="title" maxlength="120" placeholder="z. B. Ausflug ins Deutsche Museum"></label>
+      <label>Datum <input name="date" type="date" required></label>
+      <label id="images-file-wrap">Bilder auswählen (auch mehrere) <input name="files" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp"></label>
+      <div id="images-preview" class="thumbs"></div>
+      <progress id="images-progress" class="hidden" max="100" value="0"></progress>
+      <p class="error" id="images-error"></p>
+      <div class="row">
+        <button type="button" class="btn ghost" data-close>Abbrechen</button>
+        <button class="btn" id="images-save">Hochladen</button>
+      </div>
+    </form>
   </dialog>
 
   <!-- Bild groß -->

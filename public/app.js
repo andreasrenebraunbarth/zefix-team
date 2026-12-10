@@ -99,16 +99,115 @@ function renderPosts() {
   box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => deletePost(b.dataset.del));
   box.querySelectorAll('.post-img').forEach(img => img.onclick = () => openLightbox(img.src, img.alt));
 
+  renderGallery();
+}
+
+// ---------- Bilder (Galerie) ----------
+let images = [];
+let editingImage = null;
+
+async function loadImages() {
+  images = (await api('/api/images')).images;
+  renderGallery();
+}
+
+function renderGallery() {
+  const canEdit = me && (me.role === 'admin' || me.role === 'team');
+  // Galerie = eigene Bilder + Bilder aus Beiträgen, neueste zuerst
+  const items = [
+    ...images.map(i => ({ ...i, src: i.file, own: true })),
+    ...posts.filter(p => p.image).map(p => ({ id: p.id, title: p.title, date: p.date, updated: p.updated, src: p.image, own: false })),
+  ].sort((a, b) => b.date.localeCompare(a.date) || b.updated.localeCompare(a.updated));
   const gal = $('#gallery');
-  const withImg = posts.filter(p => p.image);
-  gal.innerHTML = withImg.length ? '' : '<p class="empty">Noch keine Bilder.</p>';
-  for (const p of withImg) {
+  gal.innerHTML = items.length ? '' : '<p class="empty">Noch keine Bilder.</p>';
+  for (const it of items) {
     const f = document.createElement('figure');
-    f.innerHTML = `<img src="/uploads/${esc(p.image)}" alt="${esc(p.title)}" loading="lazy"><figcaption>${esc(p.title)}<br><small>${fmtDate(p.date)}</small></figcaption>`;
-    f.onclick = () => openLightbox('/uploads/' + p.image, `${p.title} · ${fmtDate(p.date)}`);
+    f.innerHTML = `<img src="/uploads/${esc(it.src)}" alt="${esc(it.title || 'Bild')}" loading="lazy">
+      <figcaption>${it.title ? esc(it.title) + '<br>' : ''}<small>${fmtDate(it.date)}${it.own ? '' : ' · aus Neuigkeiten'}</small></figcaption>
+      ${canEdit && it.own ? `<div class="fig-actions">
+        <button class="btn small ghost" data-iedit="${it.id}">Bearbeiten</button>
+        <button class="btn small danger" data-idel="${it.id}">Löschen</button></div>` : ''}`;
+    f.querySelector('img').onclick = () => openLightbox('/uploads/' + it.src, `${it.title ? it.title + ' · ' : ''}${fmtDate(it.date)}`);
     gal.appendChild(f);
   }
+  gal.querySelectorAll('[data-iedit]').forEach(b => b.onclick = () => openImages(images.find(i => i.id === b.dataset.iedit)));
+  gal.querySelectorAll('[data-idel]').forEach(b => b.onclick = async () => {
+    if (!confirm('Dieses Bild wirklich löschen?')) return;
+    try { await api(`/api/images/${b.dataset.idel}`, 'DELETE', {}); toast('Gelöscht'); loadImages(); }
+    catch (err) { toast(err.message); }
+  });
 }
+
+// Große Handy-Fotos vor dem Hochladen verkleinern (max. 2000 px, JPEG)
+async function shrinkImage(file) {
+  if (file.type === 'image/gif') return readFile(file); // Animation erhalten
+  const bmp = await createImageBitmap(file).catch(() => null);
+  if (!bmp) return readFile(file);
+  const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+  if (scale === 1 && file.size < 1.5 * 1024 * 1024) return readFile(file);
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+
+function openImages(img) {
+  editingImage = img || null;
+  const f = $('#images-form');
+  f.reset();
+  $('#images-dialog-title').textContent = img ? 'Bild bearbeiten' : 'Bilder hochladen';
+  $('#images-save').textContent = img ? 'Speichern' : 'Hochladen';
+  f.title.value = img ? img.title : '';
+  f.date.value = img ? img.date : new Date().toLocaleDateString('sv-SE');
+  $('#images-file-wrap').classList.toggle('hidden', !!img);
+  $('#images-preview').innerHTML = img ? `<img src="/uploads/${esc(img.file)}" alt="">` : '';
+  $('#images-progress').classList.add('hidden');
+  $('#images-error').textContent = '';
+  $('#images-save').disabled = false;
+  $('#images-dialog').showModal();
+}
+$('#new-images-btn').onclick = () => openImages(null);
+
+$('#images-form').files.addEventListener('change', e => {
+  const box = $('#images-preview');
+  box.innerHTML = '';
+  for (const file of e.target.files) {
+    const i = document.createElement('img');
+    i.src = URL.createObjectURL(file); i.alt = '';
+    box.appendChild(i);
+  }
+});
+
+$('#images-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, err = $('#images-error'), bar = $('#images-progress');
+  err.textContent = '';
+  const title = f.title.value.trim(), date = f.date.value;
+  $('#images-save').disabled = true;
+  try {
+    if (editingImage) {
+      await api(`/api/images/${editingImage.id}`, 'PUT', { title, date });
+    } else {
+      const files = [...f.files.files];
+      if (!files.length) throw new Error('Bitte mindestens ein Bild auswählen');
+      bar.classList.remove('hidden'); bar.value = 0;
+      let done = 0;
+      const failed = [];
+      for (const file of files) {
+        try { await api('/api/images', 'POST', { title, date, image: await shrinkImage(file) }); }
+        catch (e2) { failed.push(`${file.name}: ${e2.message}`); }
+        bar.value = Math.round(++done / files.length * 100);
+      }
+      if (failed.length) { err.textContent = failed.join(' · '); loadImages(); return; }
+    }
+    $('#images-dialog').close();
+    toast(editingImage ? 'Gespeichert ✔' : 'Bilder hochgeladen ✔');
+    loadImages();
+  } catch (e2) { err.textContent = e2.message; }
+  finally { $('#images-save').disabled = false; }
+});
 
 function openLightbox(src, caption) {
   const lb = $('#lightbox');
@@ -580,5 +679,5 @@ $('#kid-form').addEventListener('submit', async e => {
   showDates();
   me = (await api('/api/me')).user;
   applyRole();
-  await Promise.all([loadPosts(), loadVideos()]);
+  await Promise.all([loadPosts(), loadVideos(), loadImages()]);
 })();
