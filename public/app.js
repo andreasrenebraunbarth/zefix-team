@@ -54,6 +54,7 @@ function applyRole() {
   if (active && active.classList.contains('hidden')) show('news');
   renderPosts();
   renderVideos();
+  renderMusic();
 }
 
 function show(view) {
@@ -799,11 +800,193 @@ $('#mail-form').addEventListener('submit', async e => {
   finally { $('#mw-send').disabled = false; }
 });
 
+// ---------- Musik ----------
+let tracks = [];
+let queue = [];          // Abspielliste (IDs)
+let qIndex = -1;
+let editingTrack = null;
+const audio = $('#audio');
+const fmtSec = s => !isFinite(s) ? '0:00' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const nowTrack = () => tracks.find(t => t.id === queue[qIndex]);
+
+async function loadMusic() {
+  tracks = (await api('/api/music')).tracks;
+  queue = queue.filter(id => tracks.some(t => t.id === id)); // gelöschte Lieder raus
+  renderMusic();
+}
+
+function renderMusic() {
+  const canEdit = me && (me.role === 'admin' || me.role === 'team');
+  const ol = $('#music-list');
+  ol.innerHTML = tracks.length ? '' : '<li class="empty">Noch keine Musik. 🎵</li>';
+  const cur = nowTrack();
+  tracks.forEach((t, i) => {
+    const li = document.createElement('li');
+    const playing = cur && cur.id === t.id;
+    li.className = 'track' + (playing ? ' playing' : '');
+    li.innerHTML = `
+      <button class="track-play" aria-label="${playing && !audio.paused ? 'Pause' : 'Abspielen'}: ${esc(t.title)}">${playing && !audio.paused ? '❚❚' : '▶'}</button>
+      <span class="track-no">${i + 1}</span>
+      <span class="track-info"><b>${esc(t.title)}</b>${t.artist ? `<small>${esc(t.artist)}</small>` : ''}</span>
+      <span class="track-format">${esc(t.format.toUpperCase())}</span>
+      ${canEdit ? `<span class="track-actions">
+        <button class="btn small ghost" data-medit="${t.id}">Bearbeiten</button>
+        <button class="btn small danger" data-mdel="${t.id}">Löschen</button></span>` : ''}`;
+    li.querySelector('.track-play').onclick = () => playing ? togglePlay() : playFrom(i);
+    ol.appendChild(li);
+  });
+  ol.querySelectorAll('[data-medit]').forEach(b => b.onclick = () => openMusic(tracks.find(t => t.id === b.dataset.medit)));
+  ol.querySelectorAll('[data-mdel]').forEach(b => b.onclick = async () => {
+    if (!confirm('Dieses Lied wirklich löschen?')) return;
+    const cur = nowTrack();
+    if (cur && cur.id === b.dataset.mdel) { audio.pause(); closePlayer(); }
+    try { await api(`/api/music/${b.dataset.mdel}`, 'DELETE', {}); toast('Gelöscht'); loadMusic(); }
+    catch (err) { toast(err.message); }
+  });
+}
+
+function playFrom(i) {
+  queue = tracks.map(t => t.id);
+  qIndex = i;
+  startTrack();
+}
+function startTrack() {
+  const t = nowTrack();
+  if (!t) return closePlayer();
+  audio.src = '/uploads/' + t.file;
+  $('#pl-seek').value = 0; $('#pl-cur').textContent = '0:00'; $('#pl-dur').textContent = '0:00';
+  $('#pl-title').textContent = t.title;
+  $('#pl-artist').textContent = t.artist ? '– ' + t.artist : '';
+  $('#player').classList.remove('hidden');
+  document.body.classList.add('has-player');
+  audio.play().catch(() => {});
+  renderMusic();
+}
+function togglePlay() { if (!audio.src) return; audio.paused ? audio.play().catch(() => {}) : audio.pause(); }
+function step(d) {
+  if (!queue.length) return;
+  if (d < 0 && audio.currentTime > 3) { audio.currentTime = 0; return; } // erst an den Anfang
+  qIndex = (qIndex + d + queue.length) % queue.length;
+  startTrack();
+}
+function closePlayer() {
+  audio.pause(); audio.removeAttribute('src'); audio.load();
+  qIndex = -1;
+  $('#player').classList.add('hidden');
+  document.body.classList.remove('has-player');
+  renderMusic();
+}
+
+$('#play-all-btn').onclick = () => tracks.length ? playFrom(0) : toast('Noch keine Musik');
+$('#pl-play').onclick = togglePlay;
+$('#pl-prev').onclick = () => step(-1);
+$('#pl-next').onclick = () => step(1);
+$('#pl-close').onclick = closePlayer;
+$('#pl-vol').oninput = e => { audio.volume = e.target.value; };
+audio.volume = 0.8;
+let seeking = false;
+$('#pl-seek').oninput = () => { seeking = true; $('#pl-cur').textContent = fmtSec($('#pl-seek').value / 1000 * audio.duration); };
+$('#pl-seek').onchange = () => { if (isFinite(audio.duration)) audio.currentTime = $('#pl-seek').value / 1000 * audio.duration; seeking = false; };
+audio.addEventListener('timeupdate', () => {
+  if (seeking) return;
+  $('#pl-cur').textContent = fmtSec(audio.currentTime);
+  $('#pl-seek').value = audio.duration ? Math.round(audio.currentTime / audio.duration * 1000) : 0;
+});
+audio.addEventListener('loadedmetadata', () => { $('#pl-dur').textContent = fmtSec(audio.duration); });
+audio.addEventListener('ended', () => { if (qIndex < queue.length - 1) step(1); else { renderMusic(); } });
+for (const ev of ['play', 'pause']) audio.addEventListener(ev, () => {
+  const playing = !audio.paused;
+  $('#pl-play').textContent = playing ? '❚❚' : '▶';
+  $('#pl-play').setAttribute('aria-label', playing ? 'Pause' : 'Abspielen');
+  renderMusic();
+});
+audio.addEventListener('error', () => { if (audio.getAttribute('src')) toast('Lied konnte nicht abgespielt werden'); });
+
+// Hochladen (Admin und Team) – nur MP3 und WAV
+const AUDIO_EXT = { mp3: 'audio/mpeg', wav: 'audio/wav' };
+const audioType = f => AUDIO_EXT[(f.name.split('.').pop() || '').toLowerCase()];
+const nameToTitle = n => n.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim();
+
+function openMusic(t) {
+  editingTrack = t || null;
+  const f = $('#music-form');
+  f.reset();
+  $('#music-dialog-title').textContent = t ? 'Lied bearbeiten' : 'Musik hochladen';
+  $('#music-save').textContent = t ? 'Speichern' : 'Hochladen';
+  $('#music-file-wrap').classList.toggle('hidden', !!t);
+  $('#music-title-wrap').classList.remove('hidden');
+  f.title.value = t ? t.title : ''; f.artist.value = t ? t.artist : '';
+  $('#music-files').innerHTML = '';
+  $('#music-progress').classList.add('hidden');
+  $('#music-error').textContent = '';
+  $('#music-save').disabled = false;
+  $('#music-dialog').showModal();
+}
+$('#new-music-btn').onclick = () => openMusic(null);
+
+$('#music-form').files.addEventListener('change', e => {
+  const files = [...e.target.files];
+  const ul = $('#music-files');
+  ul.innerHTML = files.map(f => `<li class="${audioType(f) ? '' : 'bad'}">${audioType(f) ? '🎵' : '⛔'} ${esc(f.name)}
+    <small>${(f.size / 1024 / 1024).toFixed(1)} MB${audioType(f) ? '' : ' – nur MP3 und WAV erlaubt'}</small></li>`).join('');
+  // Bei mehreren Dateien wird der Titel aus dem Dateinamen genommen
+  $('#music-title-wrap').classList.toggle('hidden', files.length > 1);
+  if (files.length === 1 && !$('#music-form').title.value) $('#music-form').title.value = nameToTitle(files[0].name);
+});
+
+function uploadTrack(file, title, artist, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `/api/music/upload?title=${encodeURIComponent(title)}&artist=${encodeURIComponent(artist)}`);
+    xhr.setRequestHeader('Content-Type', audioType(file));
+    xhr.upload.onprogress = e => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    xhr.onload = () => {
+      let data = {}; try { data = JSON.parse(xhr.responseText); } catch {}
+      xhr.status < 300 ? resolve(data) : reject(new Error(data.error || 'Upload fehlgeschlagen'));
+    };
+    xhr.onerror = () => reject(new Error('Upload fehlgeschlagen'));
+    xhr.send(file);
+  });
+}
+
+$('#music-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, err = $('#music-error'), bar = $('#music-progress');
+  err.textContent = '';
+  const artist = f.artist.value.trim();
+  $('#music-save').disabled = true;
+  try {
+    if (editingTrack) {
+      await api(`/api/music/${editingTrack.id}`, 'PUT', { title: f.title.value, artist });
+    } else {
+      const files = [...f.files.files];
+      if (!files.length) throw new Error('Bitte mindestens eine MP3- oder WAV-Datei auswählen');
+      const bad = files.filter(x => !audioType(x));
+      if (bad.length) throw new Error('Nur MP3 und WAV erlaubt: ' + bad.map(x => x.name).join(', '));
+      const big = files.filter(x => x.size > 100 * 1024 * 1024);
+      if (big.length) throw new Error('Größer als 100 MB: ' + big.map(x => x.name).join(', '));
+      bar.classList.remove('hidden'); bar.value = 0;
+      const failed = [];
+      for (let i = 0; i < files.length; i++) {
+        const title = files.length === 1 && f.title.value.trim() ? f.title.value.trim() : nameToTitle(files[i].name);
+        try { await uploadTrack(files[i], title, artist, p => { bar.value = Math.round((i + p) / files.length * 100); }); }
+        catch (e2) { failed.push(`${files[i].name}: ${e2.message}`); }
+      }
+      bar.value = 100;
+      if (failed.length) { err.textContent = failed.join(' · '); loadMusic(); return; }
+    }
+    $('#music-dialog').close();
+    toast(editingTrack ? 'Gespeichert ✔' : 'Musik hochgeladen ✔');
+    loadMusic();
+  } catch (e2) { err.textContent = e2.message; }
+  finally { $('#music-save').disabled = false; }
+});
+
 // ---------- Start ----------
 (async () => {
   showDates();
   me = (await api('/api/me')).user;
   applyRole();
   if (me) startMailCheck();
-  await Promise.all([loadPosts(), loadVideos(), loadImages()]);
+  await Promise.all([loadPosts(), loadVideos(), loadImages(), loadMusic()]);
 })();

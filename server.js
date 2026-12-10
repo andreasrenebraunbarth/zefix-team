@@ -61,6 +61,7 @@ db.chat ||= [];
 db.groups ||= [];
 db.images ||= [];
 db.mails ||= [];
+db.music ||= [];
 for (const m of db.chat) m.room ||= 'team'; // alte Nachrichten gehören zum Team-Chat
 
 // ---------- Sessions & Login-Schutz ----------
@@ -113,7 +114,7 @@ function saveImage(dataUrl) {
   return name;
 }
 function deleteImage(name) {
-  if (name && /^[a-f0-9]{24}\.(png|jpg|gif|webp|mp4|webm|ogv|mov)$/.test(name)) fs.rm(path.join(UPLOAD_DIR, name), () => {});
+  if (name && /^[a-f0-9]{24}\.(png|jpg|gif|webp|mp4|webm|ogv|mov|mp3|wav)$/.test(name)) fs.rm(path.join(UPLOAD_DIR, name), () => {});
 }
 
 // ---------- Videos ----------
@@ -125,22 +126,38 @@ function youtubeId(link) {
 }
 // Video-Datei direkt auf die Platte streamen (nicht im Speicher halten)
 function saveVideoStream(req, type) {
+  const ext = VIDEO_TYPES[type];
+  if (!ext) return Promise.reject(new Error('Video muss MP4, WEBM, OGG oder MOV sein'));
+  return saveMediaStream(req, ext, MAX_VIDEO, 'Video ist größer als 200 MB');
+}
+// Datei direkt auf die Platte streamen (nicht im Speicher halten)
+function saveMediaStream(req, ext, max, tooBig) {
   return new Promise((resolve, reject) => {
-    const ext = VIDEO_TYPES[type];
-    if (!ext) return reject(new Error('Video muss MP4, WEBM, OGG oder MOV sein'));
-    if (Number(req.headers['content-length'] || 0) > MAX_VIDEO) return reject(new Error('Video ist größer als 200 MB'));
+    if (Number(req.headers['content-length'] || 0) > max) return reject(new Error(tooBig));
     const name = crypto.randomBytes(12).toString('hex') + '.' + ext;
     const file = path.join(UPLOAD_DIR, name);
     const out = fs.createWriteStream(file);
     let size = 0, failed = false;
     const fail = msg => { if (failed) return; failed = true; out.destroy(); fs.rm(file, () => {}); req.destroy(); reject(new Error(msg)); };
-    req.on('data', c => { size += c.length; if (size > MAX_VIDEO) fail('Video ist größer als 200 MB'); });
+    req.on('data', c => { size += c.length; if (size > max) fail(tooBig); });
     req.on('error', () => fail('Upload abgebrochen'));
     req.on('aborted', () => fail('Upload abgebrochen'));
     out.on('error', () => fail('Speichern fehlgeschlagen'));
     out.on('finish', () => { if (!failed) size ? resolve(name) : fail('Leere Datei'); });
     req.pipe(out);
   });
+}
+
+// ---------- Musik (nur MP3 und WAV) ----------
+const MAX_AUDIO = 100 * 1024 * 1024; // 100 MB (WAV-Dateien sind groß)
+const AUDIO_TYPES = { 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/wave': 'wav', 'audio/vnd.wave': 'wav' };
+// Am Dateianfang prüfen, ob es wirklich MP3 bzw. WAV ist (nicht nur die Endung)
+function checkAudio(name) {
+  const fd = fs.openSync(path.join(UPLOAD_DIR, name), 'r');
+  const b = Buffer.alloc(12);
+  fs.readSync(fd, b, 0, 12, 0); fs.closeSync(fd);
+  if (name.endsWith('.mp3')) return b.toString('latin1', 0, 3) === 'ID3' || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0);
+  return b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WAVE';
 }
 
 // ---------- Chat ----------
@@ -183,6 +200,20 @@ async function api(req, res, url) {
     const video = { id: crypto.randomUUID(), title, date, file, youtube: null, author: user.userid, updated: new Date().toISOString() };
     db.videos.push(video); saveDb(db);
     return send(res, 201, { video });
+  }
+
+  // Musik-Datei hochladen – nur Admin und Team, nur MP3 und WAV
+  if (p === '/api/music/upload' && method === 'POST') {
+    if (!canEdit) return send(res, 403, { error: 'Keine Berechtigung' });
+    const title = clean(url.searchParams.get('title'), 120), artist = clean(url.searchParams.get('artist'), 120);
+    if (!title) return send(res, 400, { error: 'Titel fehlt' });
+    const ext = AUDIO_TYPES[ctype];
+    if (!ext) return send(res, 400, { error: 'Nur MP3- und WAV-Dateien sind erlaubt' });
+    const file = await saveMediaStream(req, ext, MAX_AUDIO, 'Musik-Datei ist größer als 100 MB');
+    if (!checkAudio(file)) { deleteImage(file); return send(res, 400, { error: `Das ist keine echte ${ext.toUpperCase()}-Datei` }); }
+    const track = { id: crypto.randomUUID(), title, artist, file, format: ext, author: user.userid, added: new Date().toISOString() };
+    db.music.push(track); saveDb(db);
+    return send(res, 201, { track });
   }
 
   // Schutz gegen fremde Seiten (CSRF): schreibende Anfragen nur als JSON
@@ -293,6 +324,28 @@ async function api(req, res, url) {
     Object.assign(img, { title: clean(b.title, 120), date, author: user.userid, updated: new Date().toISOString() });
     saveDb(db);
     return send(res, 200, { image: img });
+  }
+
+  // Musik – anhören dürfen alle (auch Kinder ohne Login)
+  if (p === '/api/music' && method === 'GET') {
+    return send(res, 200, { tracks: [...db.music].reverse() });
+  }
+  m = /^\/api\/music\/([a-f0-9-]{36})$/.exec(p);
+  if (m && (method === 'PUT' || method === 'DELETE')) {
+    if (!canEdit) return send(res, 403, { error: 'Keine Berechtigung' });
+    const t = db.music.find(x => x.id === m[1]);
+    if (!t) return send(res, 404, { error: 'Lied nicht gefunden' });
+    if (method === 'DELETE') {
+      deleteImage(t.file);
+      db.music = db.music.filter(x => x !== t); saveDb(db);
+      return send(res, 200, { ok: true });
+    }
+    const b = await readBody(req);
+    const title = clean(b.title, 120);
+    if (!title) return send(res, 400, { error: 'Titel fehlt' });
+    Object.assign(t, { title, artist: clean(b.artist, 120) });
+    saveDb(db);
+    return send(res, 200, { track: t });
   }
 
   // ---------- Interne Post ----------
@@ -559,6 +612,7 @@ const MIME = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.ico': 'image/x-icon',
   '.mp4': 'video/mp4', '.webm': 'video/webm', '.ogv': 'video/ogg', '.mov': 'video/quicktime',
+  '.mp3': 'audio/mpeg', '.wav': 'audio/wav',
 };
 // Videos in Stücken ausliefern (Range), damit man vor- und zurückspulen kann
 function serveVideo(req, res, rel) {
@@ -599,7 +653,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     if (url.pathname.startsWith('/uploads/')) {
       const rel = url.pathname.slice(9);
-      return /\.(mp4|webm|ogv|mov)$/i.test(rel) ? serveVideo(req, res, rel) : serveFile(res, UPLOAD_DIR, rel);
+      return /\.(mp4|webm|ogv|mov|mp3|wav)$/i.test(rel) ? serveVideo(req, res, rel) : serveFile(res, UPLOAD_DIR, rel);
     }
     return serveFile(res, PUBLIC_DIR, url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
   } catch (e) {

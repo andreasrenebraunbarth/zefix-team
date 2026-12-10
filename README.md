@@ -15,6 +15,7 @@ Website für das Zefix Team mit Neuigkeiten, Datum und Bildergalerie.
 - Beiträge haben Titel, **Datum**, Text und ein **Bild** (PNG/JPG/GIF/WEBP, max. 5 MB).
 - **Bilder:** Admin und Team laden unter „Bilder“ Fotos direkt hoch – auch mehrere auf einmal, mit Titel und Datum. Große Handy-Fotos werden automatisch auf max. 2000 Pixel verkleinert. Bilder aus Neuigkeiten erscheinen dort ebenfalls. Alle (auch Kinder) können sie ansehen, Klick = groß.
 - **Videos:** Admin und Team laden Videos hoch (MP4, WEBM, MOV – max. 200 MB) oder fügen einen YouTube-Link ein. Alle (auch Kinder) können sie ansehen. YouTube wird erst nach Klick und über youtube-nocookie.com geladen.
+- **Musik:** Admin und Team laden **nur MP3- und WAV-Dateien** hoch (max. 100 MB, auch mehrere auf einmal). Der Server prüft dabei auch den Dateiinhalt, nicht nur die Endung. Alle (auch Kinder ohne Login) können zuhören – mit Player-Leiste unten (Play/Pause, vor/zurück, Spulen, Lautstärke), die beim Seitenwechsel weiterläuft.
 - **Chat & Gruppen:**
   - *Team-Chat*: nur Admin und Team.
   - *Gruppen*: nur der Admin legt sie an, benennt sie um oder löscht sie.
@@ -50,7 +51,7 @@ Port ändern: `PORT=8080 npm start`
 
 Alle Daten liegen im Ordner `data/` (wird nicht ins Git-Repository übernommen):
 - `data/db.json` – Benutzer (PINs nur verschlüsselt/gehasht), Beiträge, Bilder, Videos, Gruppen, Chat und Post
-- `data/uploads/` – hochgeladene Bilder und Videos
+- `data/uploads/` – hochgeladene Bilder, Videos und Musik
 
 Für ein Backup einfach den Ordner `data/` kopieren.
 

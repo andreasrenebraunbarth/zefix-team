@@ -14,6 +14,7 @@
       <button class="nav-btn active" data-view="news">Neuigkeiten</button>
       <button class="nav-btn" data-view="gallery">Bilder</button>
       <button class="nav-btn" data-view="videos">Videos</button>
+      <button class="nav-btn" data-view="music">Musik</button>
       <button class="nav-btn login-only hidden" data-view="chat">Chat &amp; Gruppen</button>
       <button class="nav-btn login-only hidden" data-view="mail">Post <span id="mail-badge" class="count hidden"></span></button>
       <button class="nav-btn edit-only hidden" data-view="team">Mein Konto</button>
@@ -61,6 +62,18 @@
         <button id="new-video-btn" class="btn edit-only hidden">+ Neues Video</button>
       </div>
       <div id="videos" class="videos"></div>
+    </section>
+
+    <!-- Musik -->
+    <section id="view-music" class="view hidden">
+      <div class="view-head">
+        <h2>Musik</h2>
+        <div class="row">
+          <button id="play-all-btn" class="btn ghost">▶ Alle abspielen</button>
+          <button id="new-music-btn" class="btn edit-only hidden">+ Musik hochladen</button>
+        </div>
+      </div>
+      <ol id="music-list" class="music-list card"></ol>
     </section>
 
     <!-- Chat & Gruppen (eingeloggt: Admin, Team, Kinder) -->
@@ -315,8 +328,49 @@
     </form>
   </dialog>
 
+  <!-- Musik hochladen / bearbeiten -->
+  <dialog id="music-dialog">
+    <form id="music-form" class="form" method="dialog">
+      <h3 id="music-dialog-title">Musik hochladen</h3>
+      <label id="music-file-wrap">Dateien (nur MP3 und WAV, max. 100 MB, auch mehrere)
+        <input name="files" type="file" multiple accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav"></label>
+      <label id="music-title-wrap">Titel <input name="title" maxlength="120" placeholder="wird sonst aus dem Dateinamen genommen"></label>
+      <label>Künstler / Band <input name="artist" maxlength="120" placeholder="z. B. Zefix-Band"></label>
+      <ul id="music-files" class="music-files"></ul>
+      <progress id="music-progress" class="hidden" max="100" value="0"></progress>
+      <p class="error" id="music-error"></p>
+      <div class="row">
+        <button type="button" class="btn ghost" data-close>Abbrechen</button>
+        <button class="btn" id="music-save">Hochladen</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Bild groß -->
   <dialog id="lightbox" class="lightbox"><img alt=""><p></p></dialog>
+
+  <!-- Musik-Player (unten, läuft beim Seitenwechsel weiter) -->
+  <div id="player" class="player-bar hidden" role="region" aria-label="Musik-Player">
+    <audio id="audio" preload="metadata"></audio>
+    <div class="pl-controls">
+      <button id="pl-prev" class="pl-btn" aria-label="Vorheriges Lied">⏮</button>
+      <button id="pl-play" class="pl-btn big" aria-label="Abspielen">▶</button>
+      <button id="pl-next" class="pl-btn" aria-label="Nächstes Lied">⏭</button>
+    </div>
+    <div class="pl-info">
+      <div class="pl-title"><b id="pl-title"></b> <span id="pl-artist"></span></div>
+      <div class="pl-progress">
+        <span id="pl-cur">0:00</span>
+        <input id="pl-seek" type="range" min="0" max="1000" value="0" aria-label="Position im Lied">
+        <span id="pl-dur">0:00</span>
+      </div>
+    </div>
+    <div class="pl-extra">
+      <span aria-hidden="true">🔊</span>
+      <input id="pl-vol" type="range" min="0" max="1" step="0.05" value="0.8" aria-label="Lautstärke">
+      <button id="pl-close" class="pl-btn" aria-label="Player schließen">✕</button>
+    </div>
+  </div>
 
   <div id="toast" class="toast"></div>
   <script src="app.js"></script>
