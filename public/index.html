@@ -15,6 +15,7 @@
       <button class="nav-btn" data-view="gallery" title="Bilder"><span class="ico" aria-hidden="true">🖼️</span><span class="lbl">Bilder</span><span class="lbl-s" aria-hidden="true">Bilder</span></button>
       <button class="nav-btn" data-view="videos" title="Videos"><span class="ico" aria-hidden="true">🎬</span><span class="lbl">Videos</span><span class="lbl-s" aria-hidden="true">Videos</span></button>
       <button class="nav-btn" data-view="music" title="Musik"><span class="ico" aria-hidden="true">🎵</span><span class="lbl">Musik</span><span class="lbl-s" aria-hidden="true">Musik</span></button>
+      <button class="nav-btn" data-view="mentors" title="Mentor*innen"><span class="ico" aria-hidden="true">🧑‍🏫</span><span class="lbl">Mentor*innen</span><span class="lbl-s" aria-hidden="true">Mentor</span></button>
       <button class="nav-btn login-only hidden" data-view="chat" title="Chat"><span class="ico" aria-hidden="true">💬</span><span class="lbl">Chat</span><span class="lbl-s" aria-hidden="true">Chat</span></button>
       <button class="nav-btn login-only hidden" data-view="mail" title="Post"><span class="ico" aria-hidden="true">✉️</span><span class="lbl">Post</span><span class="lbl-s" aria-hidden="true">Post</span> <span id="mail-badge" class="count hidden"></span></button>
       <button class="nav-btn edit-only hidden" data-view="team" title="Konto"><span class="ico" aria-hidden="true">👤</span><span class="lbl">Konto</span><span class="lbl-s" aria-hidden="true">Konto</span></button>
@@ -75,6 +76,16 @@
         </div>
       </div>
       <ol id="music-list" class="music-list card"></ol>
+    </section>
+
+    <!-- Mentor*innen -->
+    <section id="view-mentors" class="view hidden">
+      <div class="view-head">
+        <h2>Unsere Mentor*innen</h2>
+        <button id="new-mentor-btn" class="btn edit-only hidden">+ Mentor*in eintragen</button>
+      </div>
+      <p class="intro">Diese Menschen begleiten euch beim Tüfteln, Bauen und Programmieren.</p>
+      <div id="mentors" class="mentors"></div>
     </section>
 
     <!-- Chat & Gruppen (eingeloggt: Admin, Team, Kinder) -->
@@ -343,6 +354,25 @@
       <div class="row">
         <button type="button" class="btn ghost" data-close>Abbrechen</button>
         <button class="btn" id="music-save">Hochladen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Mentor*in eintragen / bearbeiten -->
+  <dialog id="mentor-dialog">
+    <form id="mentor-form" class="form" method="dialog">
+      <h3 id="mentor-dialog-title">Mentor*in eintragen</h3>
+      <label>Name <input name="name" maxlength="80" required placeholder="z. B. Sarah"></label>
+      <label>Schwerpunkt <input name="topic" maxlength="120" placeholder="z. B. Robotik, Scratch, 3D-Druck"></label>
+      <label>Über mich <textarea name="text" rows="4" maxlength="1500" placeholder="Ein paar Sätze für die Kinder…"></textarea></label>
+      <label>Foto (optional) <input name="image" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></label>
+      <img id="mentor-preview" class="mentor-preview hidden" alt="Vorschau">
+      <label class="check hidden" id="mentor-remove-wrap"><input type="checkbox" name="removeImage"> Foto entfernen</label>
+      <p class="hint">Bitte nur Fotos verwenden, mit deren Veröffentlichung die Person einverstanden ist.</p>
+      <p class="error" id="mentor-error"></p>
+      <div class="row">
+        <button type="button" class="btn ghost" data-close>Abbrechen</button>
+        <button class="btn" id="mentor-save">Speichern</button>
       </div>
     </form>
   </dialog>

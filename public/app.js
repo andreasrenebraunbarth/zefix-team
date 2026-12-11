@@ -56,6 +56,7 @@ function applyRole() {
   renderPosts();
   renderVideos();
   renderMusic();
+  renderMentors();
 }
 
 function show(view) {
@@ -1029,6 +1030,79 @@ async function loadWeather() {
   }
 }
 
+// ---------- Mentor*innen ----------
+let mentors = [];
+let editingMentor = null;
+const AVATAR_COLORS = ['#ff7a59', '#2bb3a3', '#5a72e8', '#8b5cf6', '#ffb020', '#e5484d'];
+const initials = n => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+const avatarColor = n => AVATAR_COLORS[[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR_COLORS.length];
+
+async function loadMentors() {
+  mentors = (await api('/api/mentors')).mentors;
+  renderMentors();
+}
+
+function renderMentors() {
+  const canEdit = me && (me.role === 'admin' || me.role === 'team');
+  const box = $('#mentors');
+  box.innerHTML = mentors.length ? '' : '<p class="empty">Noch keine Mentor*innen eingetragen.</p>';
+  for (const m of mentors) {
+    const el = document.createElement('article');
+    el.className = 'mentor card';
+    el.innerHTML = `
+      ${m.image
+        ? `<img class="mentor-photo" src="/uploads/${esc(m.image)}" alt="Foto von ${esc(m.name)}" loading="lazy">`
+        : `<div class="mentor-photo mentor-initials" style="background:${avatarColor(m.name)}" aria-hidden="true">${esc(initials(m.name))}</div>`}
+      <h3>${esc(m.name)}</h3>
+      ${m.topic ? `<p class="mentor-topic">${esc(m.topic)}</p>` : ''}
+      ${m.text ? `<p class="mentor-text">${esc(m.text).replace(/\n/g, '<br>')}</p>` : ''}
+      ${canEdit ? `<div class="row end">
+        <button class="btn small ghost" data-tedit="${m.id}">Bearbeiten</button>
+        <button class="btn small danger" data-tdel="${m.id}">Löschen</button></div>` : ''}`;
+    box.appendChild(el);
+  }
+  box.querySelectorAll('.mentor-photo[src]').forEach(img => img.onclick = () => openLightbox(img.src, img.alt));
+  box.querySelectorAll('[data-tedit]').forEach(b => b.onclick = () => openMentor(mentors.find(m => m.id === b.dataset.tedit)));
+  box.querySelectorAll('[data-tdel]').forEach(b => b.onclick = async () => {
+    const m = mentors.find(x => x.id === b.dataset.tdel);
+    if (!confirm(`${m.name} wirklich von der Seite entfernen?`)) return;
+    try { await api(`/api/mentors/${m.id}`, 'DELETE', {}); toast('Entfernt'); loadMentors(); }
+    catch (err) { toast(err.message); }
+  });
+}
+
+function openMentor(m) {
+  editingMentor = m || null;
+  const f = $('#mentor-form');
+  f.reset();
+  $('#mentor-dialog-title').textContent = m ? 'Mentor*in bearbeiten' : 'Mentor*in eintragen';
+  f.name.value = m ? m.name : ''; f.topic.value = m ? m.topic : ''; f.text.value = m ? m.text : '';
+  const prev = $('#mentor-preview');
+  prev.classList.toggle('hidden', !(m && m.image));
+  if (m && m.image) prev.src = '/uploads/' + m.image;
+  $('#mentor-remove-wrap').classList.toggle('hidden', !(m && m.image));
+  $('#mentor-error').textContent = '';
+  $('#mentor-save').disabled = false;
+  $('#mentor-dialog').showModal();
+}
+$('#new-mentor-btn').onclick = () => openMentor(null);
+$('#mentor-form').image.addEventListener('change', e => {
+  const file = e.target.files[0]; if (!file) return;
+  const prev = $('#mentor-preview'); prev.src = URL.createObjectURL(file); prev.classList.remove('hidden');
+});
+$('#mentor-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, file = f.image.files[0];
+  $('#mentor-save').disabled = true;
+  try {
+    const body = { name: f.name.value, topic: f.topic.value, text: f.text.value, removeImage: f.removeImage.checked,
+      image: file ? await shrinkImage(file) : undefined };
+    await api(editingMentor ? `/api/mentors/${editingMentor.id}` : '/api/mentors', editingMentor ? 'PUT' : 'POST', body);
+    $('#mentor-dialog').close(); toast('Gespeichert ✔'); loadMentors();
+  } catch (err) { $('#mentor-error').textContent = err.message; }
+  finally { $('#mentor-save').disabled = false; }
+});
+
 // ---------- Start ----------
 (async () => {
   showDates();
@@ -1036,5 +1110,5 @@ async function loadWeather() {
   applyRole();
   if (me) startMailCheck();
   loadWeather(); setInterval(loadWeather, 15 * 60 * 1000);
-  await Promise.all([loadPosts(), loadVideos(), loadImages(), loadMusic()]);
+  await Promise.all([loadPosts(), loadVideos(), loadImages(), loadMusic(), loadMentors()]);
 })();

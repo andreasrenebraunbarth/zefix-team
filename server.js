@@ -62,6 +62,7 @@ db.groups ||= [];
 db.images ||= [];
 db.mails ||= [];
 db.music ||= [];
+db.mentors ||= [];
 for (const m of db.chat) m.room ||= 'team'; // alte Nachrichten gehören zum Team-Chat
 
 // ---------- Sessions & Login-Schutz ----------
@@ -370,6 +371,42 @@ async function api(req, res, url) {
   if (p === '/api/weather' && method === 'GET') {
     try { return send(res, 200, await getWeather()); }
     catch (e) { return send(res, 503, { error: e.message }); }
+  }
+
+  // Mentor*innen – ansehen dürfen alle; eintragen/ändern nur Admin und Team (Kinder: keine Rechte)
+  if (p === '/api/mentors' && method === 'GET') {
+    return send(res, 200, { mentors: [...db.mentors].sort((a, b) => a.name.localeCompare(b.name, 'de')) });
+  }
+  if (p === '/api/mentors' && method === 'POST') {
+    if (!canEdit) return send(res, 403, { error: 'Nur Admin und Team können Mentor*innen eintragen' });
+    const b = await readBody(req);
+    const name = clean(b.name, 80);
+    if (!name) return send(res, 400, { error: 'Name fehlt' });
+    const mentor = {
+      id: crypto.randomUUID(), name, topic: clean(b.topic, 120), text: clean(b.text, 1500),
+      image: b.image ? saveImage(b.image) : null, author: user.userid, updated: new Date().toISOString(),
+    };
+    db.mentors.push(mentor); saveDb(db);
+    return send(res, 201, { mentor });
+  }
+  m = /^\/api\/mentors\/([a-f0-9-]{36})$/.exec(p);
+  if (m && (method === 'PUT' || method === 'DELETE')) {
+    if (!canEdit) return send(res, 403, { error: 'Nur Admin und Team können Mentor*innen ändern' });
+    const mentor = db.mentors.find(x => x.id === m[1]);
+    if (!mentor) return send(res, 404, { error: 'Mentor*in nicht gefunden' });
+    if (method === 'DELETE') {
+      deleteImage(mentor.image);
+      db.mentors = db.mentors.filter(x => x !== mentor); saveDb(db);
+      return send(res, 200, { ok: true });
+    }
+    const b = await readBody(req);
+    const name = clean(b.name, 80);
+    if (!name) return send(res, 400, { error: 'Name fehlt' });
+    if (b.image) { const n = saveImage(b.image); deleteImage(mentor.image); mentor.image = n; }
+    else if (b.removeImage) { deleteImage(mentor.image); mentor.image = null; }
+    Object.assign(mentor, { name, topic: clean(b.topic, 120), text: clean(b.text, 1500), author: user.userid, updated: new Date().toISOString() });
+    saveDb(db);
+    return send(res, 200, { mentor });
   }
 
   // Musik – anhören dürfen alle (auch Kinder ohne Login)
