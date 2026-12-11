@@ -696,6 +696,7 @@ const MIME = {
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.ico': 'image/x-icon',
   '.mp4': 'video/mp4', '.webm': 'video/webm', '.ogv': 'video/ogg', '.mov': 'video/quicktime',
   '.mp3': 'audio/mpeg', '.wav': 'audio/wav',
+  '.woff2': 'font/woff2',
 };
 // Videos in Stücken ausliefern (Range), damit man vor- und zurückspulen kann
 function serveVideo(req, res, rel) {

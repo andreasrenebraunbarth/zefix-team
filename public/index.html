@@ -30,11 +30,19 @@
   </header>
 
   <section class="hero">
-    <img class="hero-art mascot" src="maskottchen.png" alt="Zefix-Maskottchen: ein Kabelsalat mit Augen und Mund">
     <div class="hero-text">
-      <h1>Servus beim <em>Zefix Team</em>!</h1>
+      <p class="hero-eyebrow">Tüfteln · Bauen · Programmieren</p>
+      <h1>Servus beim <em>Zefix&nbsp;Team</em>!</h1>
       <p class="hero-date" id="today"></p>
-      <p>Neuigkeiten, Termine und die schönsten Bilder – alles an einem Ort.</p>
+      <p class="hero-sub">Neuigkeiten, Bilder, Videos, Musik und Spiele – alles an einem Ort.</p>
+      <div class="hero-actions">
+        <a class="btn big" href="#" data-view="news">📰 Neuigkeiten</a>
+        <a class="btn big light" href="#" data-view="games">🎮 Spielen</a>
+      </div>
+    </div>
+    <div class="hero-visual">
+      <span class="blob" aria-hidden="true"></span>
+      <img class="hero-art mascot" src="maskottchen.png" alt="Zefix-Maskottchen: ein Kabelsalat mit Augen und Mund">
     </div>
   </section>
 
@@ -247,62 +255,68 @@
   </main>
 
   <section class="veranstalter" aria-labelledby="veranstalter-titel">
-    <h2 id="veranstalter-titel">Veranstalter &amp; Partner</h2>
+    <h2 id="veranstalter-titel" class="section-title">Veranstalter &amp; Partner</h2>
+    <h3 class="v-group">Veranstalter</h3>
     <div class="veranstalter-grid">
       <a class="v-card" href="https://kidslab.de" target="_blank" rel="noopener">
-        <span class="v-tag">Veranstalter</span>
         <img src="logo-kidslab.png" alt="KidsLab Logo" height="40">
         <h3>KidsLab</h3>
         <p>KidsLab gGmbH, München</p>
         <span class="v-link">kidslab.de →</span>
       </a>
       <a class="v-card" href="https://www.qdrei.info" target="_blank" rel="noopener">
-        <span class="v-tag">Veranstalter</span>
         <img src="logo-q3.png" alt="Q3 Logo" height="40">
         <h3>Q3</h3>
         <p>Q3. Quartier für Medien.Bildung.Abenteuer, Traunstein</p>
         <span class="v-link">www.qdrei.info →</span>
       </a>
       <a class="v-card" href="https://www.amerikahaus.de" target="_blank" rel="noopener">
-        <span class="v-tag">Veranstalter</span>
         <img src="logo-amerikahaus.png" alt="Amerikahaus Logo" height="40">
         <h3>Amerikahaus München</h3>
         <p>Bayerisches Amerikahaus München gGmbH, Karolinenplatz 3, München</p>
         <span class="v-link">www.amerikahaus.de →</span>
       </a>
-      <a class="v-card" href="https://www.jugend-oberbayern.de" target="_blank" rel="noopener">
-        <span class="v-tag">Partner</span>
+    </div>
+    <h3 class="v-group">Partner</h3>
+    <div class="veranstalter-grid partner">
+      <a class="v-card small" href="https://www.jugend-oberbayern.de" target="_blank" rel="noopener">
         <img src="logo-bezjr.png" alt="Bezirksjugendring Oberbayern Logo" class="v-logo-hoch">
         <h3>BezJR Oberbayern</h3>
         <p>Bezirksjugendring Oberbayern</p>
         <span class="v-link">jugend-oberbayern.de →</span>
       </a>
-      <a class="v-card" href="https://www.blz.bayern.de" target="_blank" rel="noopener">
-        <span class="v-tag">Partner</span>
+      <a class="v-card small" href="https://www.blz.bayern.de" target="_blank" rel="noopener">
         <img src="logo-blz.png" alt="Logo der Bayerischen Landeszentrale für politische Bildungsarbeit" class="v-logo-flach">
         <h3>BLZ</h3>
         <p>Bayerische Landeszentrale für politische Bildungsarbeit</p>
-        <span class="v-link">www.blz.bayern.de →</span>
+        <span class="v-link">blz.bayern.de →</span>
       </a>
-      <a class="v-card" href="https://www.mpz-bayern.de/de" target="_blank" rel="noopener">
-        <span class="v-tag">Partner</span>
+      <a class="v-card small" href="https://www.mpz-bayern.de/de" target="_blank" rel="noopener">
         <img src="logo-mpz.png" alt="Museumspädagogisches Zentrum Logo">
         <h3>Museums&shy;pädagogisches Zentrum</h3>
         <p>MPZ</p>
-        <span class="v-link">www.mpz-bayern.de/de →</span>
+        <span class="v-link">mpz-bayern.de →</span>
       </a>
-      <a class="v-card" href="https://www.stmwk.bayern.de" target="_blank" rel="noopener">
-        <span class="v-tag">Partner</span>
+      <a class="v-card small" href="https://www.stmwk.bayern.de" target="_blank" rel="noopener">
         <img src="logo-stmwk.png" alt="Logo des Bayerischen Staatsministeriums für Wissenschaft und Kunst" class="v-logo-flach">
         <h3>StMWK</h3>
         <p>Bayerisches Staatsministerium für Wissenschaft und Kunst</p>
-        <span class="v-link">www.stmwk.bayern.de →</span>
+        <span class="v-link">stmwk.bayern.de →</span>
       </a>
     </div>
   </section>
 
   <footer>
-    <p>© <span id="year"></span> Zefix Team · <span id="footer-date"></span></p>
+    <div class="foot-inner">
+      <div class="foot-brand">
+        <img src="logo-gesicht.png" alt="" width="56" height="56">
+        <div>
+          <strong>Zefix Team</strong>
+          <span>Ein Projekt von KidsLab, Q3 und Amerikahaus München</span>
+        </div>
+      </div>
+      <p class="foot-meta">© <span id="year"></span> Zefix Team · Stand: <span id="footer-date"></span></p>
+    </div>
   </footer>
 
   <!-- Login -->

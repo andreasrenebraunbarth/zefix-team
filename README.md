@@ -70,3 +70,7 @@ Für ein Backup einfach den Ordner `data/` kopieren.
 - Nach 5 falschen PIN-Eingaben wird der Login für 10 Minuten gesperrt.
 - Sitzung per HttpOnly-Cookie, läuft nach 8 Stunden ab.
 - Im Internet bitte nur hinter HTTPS betreiben (z. B. mit einem Reverse Proxy wie Caddy oder nginx).
+
+## Schrift
+
+Die Schrift **Nunito** liegt in `public/fonts/` und wird direkt vom eigenen Server geladen (keine Verbindung zu Google). Lizenz: SIL Open Font License 1.1.

@@ -32,7 +32,7 @@ function toast(msg) {
 function showDates() {
   const now = new Date();
   $('#today').textContent = now.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  $('#footer-date').textContent = 'Stand: ' + now.toLocaleDateString('de-DE');
+  $('#footer-date').textContent = now.toLocaleDateString('de-DE');
   $('#year').textContent = now.getFullYear();
 }
 
@@ -60,6 +60,7 @@ function applyRole() {
 }
 
 function show(view) {
+  document.body.dataset.view = view;
   $$('.view').forEach(v => v.classList.add('hidden'));
   $('#view-' + view).classList.remove('hidden');
   $$('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === view));
@@ -68,7 +69,14 @@ function show(view) {
   if (view === 'mail') loadMail();
   if (view !== 'games' && window.stopGames) window.stopGames();
 }
-$$('[data-view]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); show(b.dataset.view); }));
+$$('[data-view]').forEach(b => b.addEventListener('click', e => {
+  e.preventDefault();
+  const fromHero = b.closest('.hero');
+  show(b.dataset.view);
+  if (fromHero) $('main').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  else if (window.scrollY > 300) window.scrollTo({ top: 0, behavior: 'smooth' });
+}));
+document.body.dataset.view = 'news';
 
 // ---------- Beiträge ----------
 async function loadPosts() {
