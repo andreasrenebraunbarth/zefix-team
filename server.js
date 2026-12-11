@@ -12,12 +12,14 @@ const crypto = require('crypto');
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = path.join(__dirname, 'data');
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
+const FILE_DIR = path.join(DATA_DIR, 'files'); // Dateien-Seite: NICHT öffentlich, nur über /api/files/…/download
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MAX_BODY = 8 * 1024 * 1024; // 8 MB (Bilder als Base64)
 const SESSION_TTL = 8 * 60 * 60 * 1000; // 8 Stunden
 
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+fs.mkdirSync(FILE_DIR, { recursive: true });
 
 // ---------- PIN-Hashing ----------
 function hashPin(pin, salt = crypto.randomBytes(16).toString('hex')) {
@@ -63,6 +65,7 @@ db.images ||= [];
 db.mails ||= [];
 db.music ||= [];
 db.mentors ||= [];
+db.files ||= [];
 for (const m of db.chat) m.room ||= 'team'; // alte Nachrichten gehören zum Team-Chat
 
 // ---------- Sessions & Login-Schutz ----------
@@ -103,6 +106,7 @@ const validUserid = s => /^[a-zA-Z0-9._-]{2,30}$/.test(s);
 const validPin = s => /^\d{4,8}$/.test(s);
 const validDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s));
 const publicUser = u => ({ userid: u.userid, role: u.role, name: u.name, created: u.created });
+const publicFile = f => ({ id: f.id, title: f.title, text: f.text, name: f.name, ext: f.ext, size: f.size, visibility: f.visibility, added: f.added });
 
 const IMG_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' };
 function saveImage(dataUrl) {
@@ -132,11 +136,11 @@ function saveVideoStream(req, type) {
   return saveMediaStream(req, ext, MAX_VIDEO, 'Video ist größer als 200 MB');
 }
 // Datei direkt auf die Platte streamen (nicht im Speicher halten)
-function saveMediaStream(req, ext, max, tooBig) {
+function saveMediaStream(req, ext, max, tooBig, dir = UPLOAD_DIR) {
   return new Promise((resolve, reject) => {
     if (Number(req.headers['content-length'] || 0) > max) return reject(new Error(tooBig));
     const name = crypto.randomBytes(12).toString('hex') + '.' + ext;
-    const file = path.join(UPLOAD_DIR, name);
+    const file = path.join(dir, name);
     const out = fs.createWriteStream(file);
     let size = 0, failed = false;
     const fail = msg => { if (failed) return; failed = true; out.destroy(); fs.rm(file, () => {}); req.destroy(); reject(new Error(msg)); };
@@ -159,6 +163,39 @@ function checkAudio(name) {
   fs.readSync(fd, b, 0, 12, 0); fs.closeSync(fd);
   if (name.endsWith('.mp3')) return b.toString('latin1', 0, 3) === 'ID3' || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0);
   return b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WAVE';
+}
+
+// ---------- Dateien (nur Admin lädt hoch) ----------
+const MAX_FILE = 100 * 1024 * 1024; // 100 MB
+// Erlaubte Endungen (keine Programme wie .exe/.bat/.sh, keine Webseiten wie .html)
+const FILE_EXT = new Set([
+  'pdf', 'txt', 'csv', 'md', 'rtf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp', // Dokumente
+  'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg',                                                     // Bilder
+  'mp3', 'wav', 'mp4', 'mov', 'webm',                                                             // Ton & Video
+  'zip',                                                                                          // Archive
+  'stl', 'obj', '3mf', 'gcode', 'dxf',                                                            // 3D-Druck & Laser
+  'sb3', 'ino', 'py', 'hex',                                                                      // Scratch, Arduino, Python, micro:bit
+]);
+const VISIBILITY = ['all', 'login', 'staff'];   // alle · nur Eingeloggte · nur Admin & Team
+const canSeeFile = (f, user) => f.visibility === 'all' || (f.visibility === 'login' && !!user) || (f.visibility === 'staff' && isStaff(user));
+// Dateiname zum Anzeigen/Herunterladen: keine Pfade, keine Steuerzeichen
+const cleanFileName = n => String(n || '').replace(/[\\/]/g, '_').replace(/[\x00-\x1f\x7f"<>:|?*]/g, '').trim().slice(-120);
+function deleteStoredFile(name) {
+  if (name && /^[a-f0-9]{24}\.[a-z0-9]{1,5}$/.test(name)) fs.rm(path.join(FILE_DIR, name), () => {});
+}
+function sendDownload(res, f) {
+  const file = path.join(FILE_DIR, f.file);
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) return send(res, 404, { error: 'Datei nicht gefunden' });
+    const ascii = f.name.replace(/[^\w.\- ]/g, '_');
+    res.writeHead(200, {
+      'Content-Type': 'application/octet-stream',   // immer herunterladen, nie im Browser ausführen
+      'Content-Length': st.size,
+      'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(f.name)}`,
+      'Cache-Control': f.visibility === 'all' ? 'public, max-age=300' : 'private, no-store',
+    });
+    fs.createReadStream(file).pipe(res);
+  });
 }
 
 // ---------- Wetter (Open-Meteo, kostenlos, ohne Schlüssel) ----------
@@ -255,6 +292,24 @@ async function api(req, res, url) {
     const track = { id: crypto.randomUUID(), title, artist, file, format: ext, author: user.userid, added: new Date().toISOString() };
     db.music.push(track); saveDb(db);
     return send(res, 201, { track });
+  }
+
+  // Datei hochladen – nur Admin (Infos in der Adresse, Datei als Rohdaten)
+  // Content-Type muss application/octet-stream sein: das kann ein fremdes Formular nicht senden (CSRF-Schutz)
+  if (p === '/api/files/upload' && method === 'POST') {
+    if (!isAdmin) return send(res, 403, { error: 'Nur der Admin kann Dateien hochladen' });
+    if (ctype !== 'application/octet-stream') return send(res, 415, { error: 'Falscher Upload-Typ' });
+    const name = cleanFileName(url.searchParams.get('name'));
+    const ext = (/\.([a-z0-9]{1,5})$/i.exec(name) || [])[1]?.toLowerCase();
+    if (!name || !ext || !FILE_EXT.has(ext)) return send(res, 400, { error: 'Dieser Dateityp ist nicht erlaubt' });
+    const visibility = url.searchParams.get('visibility') || 'all';
+    if (!VISIBILITY.includes(visibility)) return send(res, 400, { error: 'Sichtbarkeit ungültig' });
+    const title = clean(url.searchParams.get('title'), 120) || name.replace(/\.[^.]+$/, '');
+    const file = await saveMediaStream(req, ext, MAX_FILE, 'Datei ist größer als 100 MB', FILE_DIR);
+    const size = fs.statSync(path.join(FILE_DIR, file)).size;
+    const entry = { id: crypto.randomUUID(), title, text: clean(url.searchParams.get('text'), 500), name, ext, size, file, visibility, author: user.userid, added: new Date().toISOString() };
+    db.files.push(entry); saveDb(db);
+    return send(res, 201, { file: publicFile(entry) });
   }
 
   // Schutz gegen fremde Seiten (CSRF): schreibende Anfragen nur als JSON
@@ -407,6 +462,36 @@ async function api(req, res, url) {
     Object.assign(mentor, { name, topic: clean(b.topic, 120), text: clean(b.text, 1500), author: user.userid, updated: new Date().toISOString() });
     saveDb(db);
     return send(res, 200, { mentor });
+  }
+
+  // Dateien – jede*r sieht nur, was für sie/ihn freigegeben ist
+  if (p === '/api/files' && method === 'GET') {
+    const files = db.files.filter(f => canSeeFile(f, user)).sort((a, b) => b.added.localeCompare(a.added)).map(publicFile);
+    return send(res, 200, { files });
+  }
+  m = /^\/api\/files\/([a-f0-9-]{36})\/download$/.exec(p);
+  if (m && method === 'GET') {
+    const f = db.files.find(x => x.id === m[1]);
+    if (!f || !canSeeFile(f, user)) return send(res, 404, { error: 'Datei nicht gefunden' }); // nicht verraten, dass es sie gibt
+    return sendDownload(res, f);
+  }
+  m = /^\/api\/files\/([a-f0-9-]{36})$/.exec(p);
+  if (m && (method === 'PUT' || method === 'DELETE')) {
+    if (!isAdmin) return send(res, 403, { error: 'Nur der Admin kann Dateien ändern' });
+    const f = db.files.find(x => x.id === m[1]);
+    if (!f) return send(res, 404, { error: 'Datei nicht gefunden' });
+    if (method === 'DELETE') {
+      deleteStoredFile(f.file);
+      db.files = db.files.filter(x => x !== f); saveDb(db);
+      return send(res, 200, { ok: true });
+    }
+    const b = await readBody(req);
+    const title = clean(b.title, 120);
+    if (!title) return send(res, 400, { error: 'Titel fehlt' });
+    if (!VISIBILITY.includes(b.visibility)) return send(res, 400, { error: 'Sichtbarkeit ungültig' });
+    Object.assign(f, { title, text: clean(b.text, 500), visibility: b.visibility });
+    saveDb(db);
+    return send(res, 200, { file: publicFile(f) });
   }
 
   // Musik – anhören dürfen alle (auch Kinder ohne Login)

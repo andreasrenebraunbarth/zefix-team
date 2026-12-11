@@ -17,6 +17,7 @@
       <button class="nav-btn" data-view="music" title="Musik"><span class="ico" aria-hidden="true">🎵</span><span class="lbl">Musik</span><span class="lbl-s" aria-hidden="true">Musik</span></button>
       <button class="nav-btn" data-view="mentors" title="Mentor*innen"><span class="ico" aria-hidden="true">🧑‍🏫</span><span class="lbl">Mentor*innen</span><span class="lbl-s" aria-hidden="true">Mentor</span></button>
       <button class="nav-btn" data-view="games" title="Spiele"><span class="ico" aria-hidden="true">🎮</span><span class="lbl">Spiele</span><span class="lbl-s" aria-hidden="true">Spiele</span></button>
+      <button class="nav-btn" data-view="files" title="Dateien"><span class="ico" aria-hidden="true">📁</span><span class="lbl">Dateien</span><span class="lbl-s" aria-hidden="true">Dateien</span></button>
       <button class="nav-btn login-only hidden" data-view="chat" title="Chat"><span class="ico" aria-hidden="true">💬</span><span class="lbl">Chat</span><span class="lbl-s" aria-hidden="true">Chat</span></button>
       <button class="nav-btn login-only hidden" data-view="mail" title="Post"><span class="ico" aria-hidden="true">✉️</span><span class="lbl">Post</span><span class="lbl-s" aria-hidden="true">Post</span> <span id="mail-badge" class="count hidden"></span></button>
       <button class="nav-btn edit-only hidden" data-view="team" title="Konto"><span class="ico" aria-hidden="true">👤</span><span class="lbl">Konto</span><span class="lbl-s" aria-hidden="true">Konto</span></button>
@@ -95,6 +96,17 @@
       </div>
       <p class="intro">Diese Menschen begleiten euch beim Tüfteln, Bauen und Programmieren.</p>
       <div id="mentors" class="mentors"></div>
+    </section>
+
+    <!-- Dateien (hochladen nur Admin) -->
+    <section id="view-files" class="view hidden">
+      <div class="view-head">
+        <h2>Dateien</h2>
+        <button id="new-file-btn" class="btn admin-only hidden">+ Datei hochladen</button>
+      </div>
+      <p class="intro">Anleitungen, Vorlagen, Bastelbögen und mehr zum Herunterladen.</p>
+      <input id="file-search" class="file-search" type="search" placeholder="🔍 Datei suchen …" aria-label="Dateien durchsuchen">
+      <ul id="file-list" class="file-list"></ul>
     </section>
 
     <!-- Spiele (für alle, ohne Login) -->
@@ -464,6 +476,32 @@
       <div class="row">
         <button type="button" class="btn ghost" data-close>Abbrechen</button>
         <button class="btn" id="music-save">Hochladen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Datei hochladen / bearbeiten (nur Admin) -->
+  <dialog id="file-dialog">
+    <form id="file-form" class="form" method="dialog">
+      <h3 id="file-dialog-title">Datei hochladen</h3>
+      <label id="file-input-wrap">Dateien (max. 100 MB, auch mehrere)
+        <input name="files" type="file" multiple></label>
+      <p class="hint" id="file-types"></p>
+      <ul id="file-picked" class="music-files"></ul>
+      <label id="file-title-wrap">Titel <input name="title" maxlength="120" placeholder="wird sonst aus dem Dateinamen genommen"></label>
+      <label>Beschreibung <textarea name="text" rows="2" maxlength="500" placeholder="optional, z. B. „Bauanleitung für den Roboterarm“"></textarea></label>
+      <label>Wer darf die Datei sehen?
+        <select name="visibility">
+          <option value="all">🌍 Alle (auch ohne Login)</option>
+          <option value="login">👥 Nur Eingeloggte (Admin, Team, Kinder)</option>
+          <option value="staff">🔒 Nur Admin und Team</option>
+        </select>
+      </label>
+      <progress id="file-progress" class="hidden" max="100" value="0"></progress>
+      <p class="error" id="file-error"></p>
+      <div class="row">
+        <button type="button" class="btn ghost" data-close>Abbrechen</button>
+        <button class="btn" id="file-save">Hochladen</button>
       </div>
     </form>
   </dialog>

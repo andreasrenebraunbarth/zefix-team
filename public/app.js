@@ -53,17 +53,34 @@ function applyRole() {
   }
   const active = document.querySelector('.nav-btn.active');
   if (active && active.classList.contains('hidden')) show('news');
+  requestAnimationFrame(updateNavScroll);
   renderPosts();
   renderVideos();
   renderMusic();
   renderMentors();
+  renderFiles();
 }
+
+// Handy-Menü: Verlauf am Rand zeigen, wenn man weiter wischen kann
+function updateNavScroll() {
+  const nav = $('nav');
+  nav.classList.toggle('scrollable', nav.scrollWidth > nav.clientWidth + 2);
+  nav.classList.toggle('at-end', nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 4);
+}
+$('nav').addEventListener('scroll', updateNavScroll, { passive: true });
+window.addEventListener('resize', updateNavScroll);
 
 function show(view) {
   document.body.dataset.view = view;
   $$('.view').forEach(v => v.classList.add('hidden'));
   $('#view-' + view).classList.remove('hidden');
   $$('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  const act = document.querySelector('.nav-btn.active');
+  const nav = $('nav');
+  if (act && nav.scrollWidth > nav.clientWidth) {   // Handy: gewählten Punkt in die Mitte des Menüs schieben
+    const r = act.getBoundingClientRect(), n = nav.getBoundingClientRect();
+    nav.scrollTo({ left: nav.scrollLeft + (r.left - n.left) - (n.width - r.width) / 2, behavior: 'smooth' });
+  }
   if (view === 'admin') loadUsers();
   if (view === 'chat') startChat(); else stopChat();
   if (view === 'mail') loadMail();
@@ -295,9 +312,10 @@ $('#login-form').addEventListener('submit', async e => {
     toast(`Hallo ${me.name}!`);
     applyRole();
     startMailCheck();
+    loadFiles();
   } catch (err) { $('#login-error').textContent = err.message; }
 });
-$('#logout-btn').onclick = async () => { await api('/api/logout', 'POST', {}); me = null; stopChat(); stopMailCheck(); applyRole(); toast('Ausgeloggt'); };
+$('#logout-btn').onclick = async () => { await api('/api/logout', 'POST', {}); me = null; stopChat(); stopMailCheck(); applyRole(); loadFiles(); toast('Ausgeloggt'); };
 $$('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 
 // ---------- PIN ändern ----------
@@ -1112,6 +1130,144 @@ $('#mentor-form').addEventListener('submit', async e => {
   finally { $('#mentor-save').disabled = false; }
 });
 
+// ---------- Dateien (hochladen, ändern, löschen nur Admin) ----------
+let files = [];
+let editingFile = null;
+const FILE_EXT = ['pdf', 'txt', 'csv', 'md', 'rtf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp',
+  'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'mp3', 'wav', 'mp4', 'mov', 'webm', 'zip',
+  'stl', 'obj', '3mf', 'gcode', 'dxf', 'sb3', 'ino', 'py', 'hex'];
+const MAX_FILE_MB = 100;
+const fileExt = n => ((/\.([a-z0-9]{1,5})$/i.exec(n) || [])[1] || '').toLowerCase();
+const FILE_ICON = ext =>
+  ext === 'pdf' ? '📕' :
+  ['doc', 'docx', 'odt', 'rtf', 'txt', 'md'].includes(ext) ? '📄' :
+  ['xls', 'xlsx', 'ods', 'csv'].includes(ext) ? '📊' :
+  ['ppt', 'pptx', 'odp'].includes(ext) ? '📽️' :
+  ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(ext) ? '🖼️' :
+  ['mp3', 'wav'].includes(ext) ? '🎵' :
+  ['mp4', 'mov', 'webm'].includes(ext) ? '🎬' :
+  ext === 'zip' ? '🗜️' :
+  ['stl', 'obj', '3mf', 'gcode', 'dxf'].includes(ext) ? '🧊' :
+  ['sb3', 'ino', 'py', 'hex'].includes(ext) ? '💻' : '📁';
+const VIS_LABEL = { login: '👥 Nur Eingeloggte', staff: '🔒 Nur Admin & Team' };
+const fmtSize = b => b < 1024 * 1024 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1024 / 1024).toFixed(1).replace('.', ',') + ' MB';
+
+async function loadFiles() {
+  try { files = (await api('/api/files')).files; } catch { files = []; }
+  renderFiles();
+}
+function renderFiles() {
+  const list = $('#file-list');
+  const q = $('#file-search').value.trim().toLowerCase();
+  const shown = q ? files.filter(f => (f.title + ' ' + f.text + ' ' + f.name).toLowerCase().includes(q)) : files;
+  const isAdmin = me && me.role === 'admin';
+  if (!shown.length) {
+    list.innerHTML = `<li class="empty">${q ? 'Keine Datei gefunden.' : 'Noch keine Dateien.'}${!me && !q ? ' Nach dem Login siehst du vielleicht weitere Dateien.' : ''}</li>`;
+    return;
+  }
+  list.innerHTML = shown.map(f => `
+    <li class="file card">
+      <span class="file-icon" aria-hidden="true">${FILE_ICON(f.ext)}</span>
+      <div class="file-info">
+        <h3>${esc(f.title)} ${VIS_LABEL[f.visibility] ? `<span class="file-vis ${f.visibility}">${VIS_LABEL[f.visibility]}</span>` : ''}</h3>
+        ${f.text ? `<p class="file-text">${esc(f.text)}</p>` : ''}
+        <p class="meta">${esc(f.name)} · ${fmtSize(f.size)} · ${fmtDate(f.added)}</p>
+      </div>
+      <div class="file-actions">
+        <a class="btn small" href="/api/files/${f.id}/download" download>⬇ Herunterladen</a>
+        ${isAdmin ? `<button class="btn small ghost" data-edit-file="${f.id}" aria-label="Bearbeiten">✏️</button>
+        <button class="btn small danger" data-del-file="${f.id}" aria-label="Löschen">🗑️</button>` : ''}
+      </div>
+    </li>`).join('');
+  list.querySelectorAll('[data-edit-file]').forEach(b => b.onclick = () => openFile(files.find(x => x.id === b.dataset.editFile)));
+  list.querySelectorAll('[data-del-file]').forEach(b => b.onclick = async () => {
+    const f = files.find(x => x.id === b.dataset.delFile);
+    if (!confirm(`„${f.title}“ wirklich löschen?`)) return;
+    try { await api(`/api/files/${f.id}`, 'DELETE', {}); toast('Gelöscht'); loadFiles(); }
+    catch (err) { toast(err.message); }
+  });
+}
+$('#file-search').addEventListener('input', renderFiles);
+
+function openFile(f) {
+  editingFile = f || null;
+  const form = $('#file-form');
+  form.reset();
+  $('#file-dialog-title').textContent = f ? 'Datei bearbeiten' : 'Datei hochladen';
+  $('#file-save').textContent = f ? 'Speichern' : 'Hochladen';
+  $('#file-input-wrap').classList.toggle('hidden', !!f);
+  $('#file-types').classList.toggle('hidden', !!f);
+  $('#file-title-wrap').classList.remove('hidden');
+  if (f) { form.title.value = f.title; form.text.value = f.text; form.visibility.value = f.visibility; }
+  $('#file-picked').innerHTML = '';
+  $('#file-progress').classList.add('hidden');
+  $('#file-error').textContent = '';
+  $('#file-save').disabled = false;
+  $('#file-dialog').showModal();
+}
+$('#new-file-btn').onclick = () => openFile(null);
+$('#file-types').textContent = 'Erlaubt: ' + FILE_EXT.map(e => e.toUpperCase()).join(', ');
+$('#file-form').querySelector('[name=files]').setAttribute('accept', FILE_EXT.map(e => '.' + e).join(','));
+
+const fileProblem = f => !FILE_EXT.includes(fileExt(f.name)) ? 'Dateityp nicht erlaubt' : f.size > MAX_FILE_MB * 1024 * 1024 ? `größer als ${MAX_FILE_MB} MB` : f.size === 0 ? 'leere Datei' : '';
+$('#file-form').querySelector('[name=files]').addEventListener('change', e => {
+  const picked = [...e.target.files];
+  $('#file-picked').innerHTML = picked.map(f => {
+    const bad = fileProblem(f);
+    return `<li class="${bad ? 'bad' : ''}">${bad ? '⛔' : FILE_ICON(fileExt(f.name))} ${esc(f.name)} <small>${fmtSize(f.size)}${bad ? ' – ' + bad : ''}</small></li>`;
+  }).join('');
+  $('#file-title-wrap').classList.toggle('hidden', picked.length > 1);
+  const form = $('#file-form');
+  if (picked.length === 1 && !form.title.value) form.title.value = picked[0].name.replace(/\.[^.]+$/, '');
+});
+
+function uploadFile(file, meta, onProgress) {
+  return new Promise((resolve, reject) => {
+    const q = new URLSearchParams({ name: file.name, title: meta.title, text: meta.text, visibility: meta.visibility });
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/files/upload?' + q);
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    xhr.upload.onprogress = e => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    xhr.onload = () => {
+      let data = {}; try { data = JSON.parse(xhr.responseText); } catch {}
+      xhr.status < 300 ? resolve(data) : reject(new Error(data.error || 'Upload fehlgeschlagen'));
+    };
+    xhr.onerror = () => reject(new Error('Upload fehlgeschlagen'));
+    xhr.send(file);
+  });
+}
+
+$('#file-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const form = e.target, err = $('#file-error'), bar = $('#file-progress');
+  err.textContent = '';
+  const text = form.text.value.trim(), visibility = form.visibility.value;
+  $('#file-save').disabled = true;
+  try {
+    if (editingFile) {
+      await api(`/api/files/${editingFile.id}`, 'PUT', { title: form.title.value, text, visibility });
+    } else {
+      const picked = [...form.files.files];
+      if (!picked.length) throw new Error('Bitte mindestens eine Datei auswählen');
+      const bad = picked.filter(fileProblem);
+      if (bad.length) throw new Error(bad.map(f => `${f.name}: ${fileProblem(f)}`).join(' · '));
+      bar.classList.remove('hidden'); bar.value = 0;
+      const failed = [];
+      for (let i = 0; i < picked.length; i++) {
+        const title = picked.length === 1 && form.title.value.trim() ? form.title.value.trim() : picked[i].name.replace(/\.[^.]+$/, '');
+        try { await uploadFile(picked[i], { title, text, visibility }, p => { bar.value = Math.round((i + p) / picked.length * 100); }); }
+        catch (e2) { failed.push(`${picked[i].name}: ${e2.message}`); }
+      }
+      bar.value = 100;
+      if (failed.length) { err.textContent = failed.join(' · '); loadFiles(); return; }
+    }
+    $('#file-dialog').close();
+    toast(editingFile ? 'Gespeichert ✔' : 'Hochgeladen ✔');
+    loadFiles();
+  } catch (e2) { err.textContent = e2.message; }
+  finally { $('#file-save').disabled = false; }
+});
+
 // ---------- Start ----------
 (async () => {
   showDates();
@@ -1119,5 +1275,5 @@ $('#mentor-form').addEventListener('submit', async e => {
   applyRole();
   if (me) startMailCheck();
   loadWeather(); setInterval(loadWeather, 15 * 60 * 1000);
-  await Promise.all([loadPosts(), loadVideos(), loadImages(), loadMusic(), loadMentors()]);
+  await Promise.all([loadPosts(), loadVideos(), loadImages(), loadMusic(), loadMentors(), loadFiles()]);
 })();

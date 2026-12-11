@@ -639,8 +639,43 @@ footer { margin-top: 4.5rem; padding: 0; background: var(--ink); color: #d9d9e6;
   .hero { margin-left: 1.5rem; margin-right: 1.5rem; }
 }
 /* Eingeloggt (viele Menüpunkte): auf mittelbreiten Bildschirmen nur Symbole */
-@media (min-width: 801px) and (max-width: 1500px) {
+@media (min-width: 801px) and (max-width: 1700px) {
   .top:has(.nav-btn.login-only:not(.hidden)) .nav-btn { padding: .5rem .6rem; }
   .top:has(.nav-btn.login-only:not(.hidden)) .nav-btn .ico { font-size: 1.2rem; }
   .top:has(.nav-btn.login-only:not(.hidden)) .nav-btn .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
+
+/* Dateien */
+.file-search { width: 100%; max-width: 420px; margin-bottom: 1.1rem; }
+.file-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .8rem; }
+.file { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.2rem; transition: transform .15s, box-shadow .15s; }
+.file:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); }
+.file-icon { flex: none; width: 54px; height: 54px; display: grid; place-items: center; font-size: 1.8rem; background: #fff4e6; border-radius: 16px; }
+.file-info { flex: 1; min-width: 0; }
+.file-info h3 { font-size: 1.1rem; margin: 0 0 .15rem; overflow-wrap: anywhere; }
+.file-text { margin: 0 0 .2rem; color: #3a3a52; font-size: .95rem; }
+.file-info .meta { margin: 0; overflow-wrap: anywhere; }
+.file-vis { display: inline-block; vertical-align: middle; font-size: .72rem; font-weight: 800; padding: .15rem .55rem; border-radius: 999px; margin-left: .3rem; white-space: nowrap; }
+.file-vis.login { background: #e6f7f4; color: #17695f; }
+.file-vis.staff { background: #eceffd; color: #3b4fb8; }
+.file-actions { display: flex; gap: .4rem; flex: none; align-items: center; }
+.file-actions a.btn { text-decoration: none; }
+.file-list .empty { list-style: none; }
+@media (max-width: 640px) {
+  .file { flex-wrap: wrap; gap: .7rem; padding: .9rem; }
+  .file-icon { width: 44px; height: 44px; font-size: 1.5rem; border-radius: 12px; }
+  .file-info { flex-basis: calc(100% - 60px); }
+  .file-actions { width: 100%; }
+  .file-actions a.btn { flex: 1; text-align: center; }
+}
+
+/* Handy: Menü seitlich wischbar, wenn es mehr Punkte gibt als Platz */
+@media (max-width: 800px) {
+  nav { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+  nav::-webkit-scrollbar { display: none; }
+  .nav-btn { flex: 1 0 auto; min-width: 2.95rem; scroll-snap-align: start; }
+  nav.scrollable { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  nav.scrollable.at-end { -webkit-mask-image: none; mask-image: none; }
+}
+/* Touch-Geräte: kein "hängender" Hover-Effekt im Menü */
+@media (hover: none) { .nav-btn:hover:not(.active) { background: none; color: var(--muted); } }
