@@ -161,8 +161,10 @@ footer { text-align: center; color: var(--muted); padding: 2rem 1rem 3rem; font-
   position: absolute; top: -14px; left: 14px; background: var(--ink); color: #fff;
   font: 700 .75rem/1 ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; padding: .45rem .6rem;
 }
-.v-card img { display: block; height: 40px; width: auto; margin-bottom: 1.2rem; }
-.v-card h3 { font-size: 1.6rem; margin-bottom: .3rem; }
+.v-card img { display: block; height: 40px; width: auto; max-width: 100%; object-fit: contain; object-position: left; margin-bottom: 1.2rem; }
+.v-card img.v-logo-hoch { height: 56px; margin-bottom: .6rem; }
+.v-card img.v-logo-flach { height: 30px; margin: 5px 0 calc(1.2rem + 5px); }
+.v-card h3 { font-size: 1.6rem; margin-bottom: .3rem; overflow-wrap: break-word; hyphens: auto; }
 .v-card p { margin: 0 0 .8rem; color: #3a3a52; }
 .v-link { font-family: ui-monospace, monospace; color: #1f7a8c; font-size: .9rem; }
 
