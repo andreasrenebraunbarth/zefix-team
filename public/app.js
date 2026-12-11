@@ -46,7 +46,8 @@ function applyRole() {
   $('#logout-btn').classList.toggle('hidden', !me);
   const badge = $('#role-badge');
   badge.className = 'badge ' + (me ? me.role : 'kinder');
-  badge.textContent = me ? `${ROLE_LABEL[me.role]}: ${me.name}` : 'Kinder-Ansicht';
+  badge.innerHTML = me ? `<span class="b-role">${ROLE_LABEL[me.role]}</span><span class="b-name">: ${esc(me.name)}</span>` : 'Kinder-Ansicht';
+  badge.title = me ? `${ROLE_LABEL[me.role]}: ${me.name}` : '';
   if (me) {
     $('#me-name').textContent = me.name; $('#me-userid').textContent = me.userid; $('#me-role').textContent = ROLE_LABEL[me.role];
   }
