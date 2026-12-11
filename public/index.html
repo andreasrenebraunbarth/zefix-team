@@ -98,11 +98,11 @@
       <div id="mentors" class="mentors"></div>
     </section>
 
-    <!-- Dateien (hochladen nur Admin) -->
+    <!-- Dateien (hochladen, ändern, löschen: Admin und Team) -->
     <section id="view-files" class="view hidden">
       <div class="view-head">
         <h2>Dateien</h2>
-        <button id="new-file-btn" class="btn admin-only hidden">+ Datei hochladen</button>
+        <button id="new-file-btn" class="btn edit-only hidden">+ Datei hochladen</button>
       </div>
       <p class="intro">Anleitungen, Vorlagen, Bastelbögen und mehr zum Herunterladen.</p>
       <input id="file-search" class="file-search" type="search" placeholder="🔍 Datei suchen …" aria-label="Dateien durchsuchen">
@@ -480,7 +480,7 @@
     </form>
   </dialog>
 
-  <!-- Datei hochladen / bearbeiten (nur Admin) -->
+  <!-- Datei hochladen / bearbeiten (Admin und Team) -->
   <dialog id="file-dialog">
     <form id="file-form" class="form" method="dialog">
       <h3 id="file-dialog-title">Datei hochladen</h3>

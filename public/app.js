@@ -1130,7 +1130,7 @@ $('#mentor-form').addEventListener('submit', async e => {
   finally { $('#mentor-save').disabled = false; }
 });
 
-// ---------- Dateien (hochladen, ändern, löschen nur Admin) ----------
+// ---------- Dateien (hochladen, ändern, löschen: Admin und Team) ----------
 let files = [];
 let editingFile = null;
 const FILE_EXT = ['pdf', 'txt', 'csv', 'md', 'rtf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp',
@@ -1160,7 +1160,7 @@ function renderFiles() {
   const list = $('#file-list');
   const q = $('#file-search').value.trim().toLowerCase();
   const shown = q ? files.filter(f => (f.title + ' ' + f.text + ' ' + f.name).toLowerCase().includes(q)) : files;
-  const isAdmin = me && me.role === 'admin';
+  const canEdit = me && (me.role === 'admin' || me.role === 'team');
   if (!shown.length) {
     list.innerHTML = `<li class="empty">${q ? 'Keine Datei gefunden.' : 'Noch keine Dateien.'}${!me && !q ? ' Nach dem Login siehst du vielleicht weitere Dateien.' : ''}</li>`;
     return;
@@ -1175,7 +1175,7 @@ function renderFiles() {
       </div>
       <div class="file-actions">
         <a class="btn small" href="/api/files/${f.id}/download" download>⬇ Herunterladen</a>
-        ${isAdmin ? `<button class="btn small ghost" data-edit-file="${f.id}" aria-label="Bearbeiten">✏️</button>
+        ${canEdit ? `<button class="btn small ghost" data-edit-file="${f.id}" aria-label="Bearbeiten">✏️</button>
         <button class="btn small danger" data-del-file="${f.id}" aria-label="Löschen">🗑️</button>` : ''}
       </div>
     </li>`).join('');

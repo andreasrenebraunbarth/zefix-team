@@ -165,7 +165,7 @@ function checkAudio(name) {
   return b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WAVE';
 }
 
-// ---------- Dateien (nur Admin lädt hoch) ----------
+// ---------- Dateien (Admin und Team laden hoch, ändern, löschen) ----------
 const MAX_FILE = 100 * 1024 * 1024; // 100 MB
 // Erlaubte Endungen (keine Programme wie .exe/.bat/.sh, keine Webseiten wie .html)
 const FILE_EXT = new Set([
@@ -294,10 +294,10 @@ async function api(req, res, url) {
     return send(res, 201, { track });
   }
 
-  // Datei hochladen – nur Admin (Infos in der Adresse, Datei als Rohdaten)
+  // Datei hochladen – nur Admin und Team (Infos in der Adresse, Datei als Rohdaten)
   // Content-Type muss application/octet-stream sein: das kann ein fremdes Formular nicht senden (CSRF-Schutz)
   if (p === '/api/files/upload' && method === 'POST') {
-    if (!isAdmin) return send(res, 403, { error: 'Nur der Admin kann Dateien hochladen' });
+    if (!canEdit) return send(res, 403, { error: 'Nur Admin und Team können Dateien hochladen' });
     if (ctype !== 'application/octet-stream') return send(res, 415, { error: 'Falscher Upload-Typ' });
     const name = cleanFileName(url.searchParams.get('name'));
     const ext = (/\.([a-z0-9]{1,5})$/i.exec(name) || [])[1]?.toLowerCase();
@@ -477,7 +477,7 @@ async function api(req, res, url) {
   }
   m = /^\/api\/files\/([a-f0-9-]{36})$/.exec(p);
   if (m && (method === 'PUT' || method === 'DELETE')) {
-    if (!isAdmin) return send(res, 403, { error: 'Nur der Admin kann Dateien ändern' });
+    if (!canEdit) return send(res, 403, { error: 'Nur Admin und Team können Dateien ändern' });
     const f = db.files.find(x => x.id === m[1]);
     if (!f) return send(res, 404, { error: 'Datei nicht gefunden' });
     if (method === 'DELETE') {
