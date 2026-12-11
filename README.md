@@ -5,7 +5,7 @@ Website für das Zefix Team mit Neuigkeiten, Datum und Bildergalerie.
 ## Rollen
 
 | Rolle      | Login            | News, Bilder, Videos ansehen | Neuigkeiten schreiben | Bilder/Videos/Musik hochladen | Dateien hochladen | Team-Chat | Gruppen | Gruppen anlegen | In Gruppe einladen | Benutzer verwalten |
-|------------|------------------|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|---|
+|------------|------------------|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|---|
 | **Admin**  | User-ID + PIN    | ✅ | ✅ | ✅ | ✅ | ✅ schreiben | alle, schreiben | ✅ | ✅ | ✅ |
 | **Team**   | User-ID + PIN    | ✅ | ❌ | ✅ | ❌ | ✅ schreiben | eigene, schreiben | ❌ | ✅ (nur eigene Gruppen) | nur Kinder anlegen |
 | **Kind**   | User-ID + PIN (nur für Gruppen nötig) | ✅ (auch ohne Login) | ❌ | ❌ | ❌ | ❌ | eingeladene, **nur lesen** | ❌ | ❌ | ❌ |
