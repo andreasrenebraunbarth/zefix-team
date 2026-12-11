@@ -16,6 +16,7 @@
       <button class="nav-btn" data-view="videos" title="Videos"><span class="ico" aria-hidden="true">🎬</span><span class="lbl">Videos</span><span class="lbl-s" aria-hidden="true">Videos</span></button>
       <button class="nav-btn" data-view="music" title="Musik"><span class="ico" aria-hidden="true">🎵</span><span class="lbl">Musik</span><span class="lbl-s" aria-hidden="true">Musik</span></button>
       <button class="nav-btn" data-view="mentors" title="Mentor*innen"><span class="ico" aria-hidden="true">🧑‍🏫</span><span class="lbl">Mentor*innen</span><span class="lbl-s" aria-hidden="true">Mentor</span></button>
+      <button class="nav-btn" data-view="games" title="Spiele"><span class="ico" aria-hidden="true">🎮</span><span class="lbl">Spiele</span><span class="lbl-s" aria-hidden="true">Spiele</span></button>
       <button class="nav-btn login-only hidden" data-view="chat" title="Chat"><span class="ico" aria-hidden="true">💬</span><span class="lbl">Chat</span><span class="lbl-s" aria-hidden="true">Chat</span></button>
       <button class="nav-btn login-only hidden" data-view="mail" title="Post"><span class="ico" aria-hidden="true">✉️</span><span class="lbl">Post</span><span class="lbl-s" aria-hidden="true">Post</span> <span id="mail-badge" class="count hidden"></span></button>
       <button class="nav-btn edit-only hidden" data-view="team" title="Konto"><span class="ico" aria-hidden="true">👤</span><span class="lbl">Konto</span><span class="lbl-s" aria-hidden="true">Konto</span></button>
@@ -86,6 +87,73 @@
       </div>
       <p class="intro">Diese Menschen begleiten euch beim Tüfteln, Bauen und Programmieren.</p>
       <div id="mentors" class="mentors"></div>
+    </section>
+
+    <!-- Spiele (für alle, ohne Login) -->
+    <section id="view-games" class="view hidden">
+      <div class="view-head"><h2>Spiele</h2></div>
+      <p class="intro">Kleine Spiele für zwischendurch. Dein Rekord wird nur auf diesem Gerät gespeichert.</p>
+      <div class="game-tabs" role="tablist">
+        <button class="game-tab active" data-game="memory" role="tab">🧠 Memory</button>
+        <button class="game-tab" data-game="catch" role="tab">⚡ Kabelsalat fangen</button>
+        <button class="game-tab" data-game="ttt" role="tab">❌⭕ Tic-Tac-Toe</button>
+        <button class="game-tab" data-game="guess" role="tab">🔢 Zahlen raten</button>
+      </div>
+
+      <div class="card game" id="game-memory">
+        <div class="game-head">
+          <h3>🧠 Technik-Memory</h3>
+          <p class="game-stats">Züge: <b id="mem-moves">0</b> · Paare: <b id="mem-pairs">0</b>/8 · Rekord: <b id="mem-best">–</b></p>
+        </div>
+        <p class="game-help">Decke immer zwei Karten auf. Findest du alle Paare mit möglichst wenigen Zügen?</p>
+        <div class="mem-grid" id="mem-grid"></div>
+        <p class="game-msg" id="mem-msg" aria-live="polite"></p>
+        <button class="btn" id="mem-new">Neues Spiel</button>
+      </div>
+
+      <div class="card game hidden" id="game-catch">
+        <div class="game-head">
+          <h3>⚡ Kabelsalat fangen</h3>
+          <p class="game-stats">Zeit: <b id="catch-time">30</b> s · Punkte: <b id="catch-score">0</b> · Rekord: <b id="catch-best">–</b></p>
+        </div>
+        <p class="game-help">Der Kabelsalat taucht überall auf. Tippe ihn schnell an! Aber Vorsicht vor dem Blitz ⚡ – der kostet Punkte.</p>
+        <div class="catch-grid" id="catch-grid"></div>
+        <p class="game-msg" id="catch-msg" aria-live="polite"></p>
+        <button class="btn" id="catch-start">Start</button>
+      </div>
+
+      <div class="card game hidden" id="game-ttt">
+        <div class="game-head">
+          <h3>❌⭕ Tic-Tac-Toe</h3>
+          <p class="game-stats">Du: <b id="ttt-win">0</b> · Computer: <b id="ttt-lose">0</b> · Unentschieden: <b id="ttt-draw">0</b></p>
+        </div>
+        <p class="game-help">Du spielst ❌, der Computer ⭕. Wer zuerst drei in einer Reihe hat, gewinnt.</p>
+        <label class="ttt-mode">Gegner
+          <select id="ttt-mode">
+            <option value="easy">Computer (leicht)</option>
+            <option value="hard">Computer (schwer)</option>
+            <option value="two">Zu zweit an einem Gerät</option>
+          </select>
+        </label>
+        <div class="ttt-grid" id="ttt-grid"></div>
+        <p class="game-msg" id="ttt-msg" aria-live="polite"></p>
+        <button class="btn" id="ttt-new">Neue Runde</button>
+      </div>
+
+      <div class="card game hidden" id="game-guess">
+        <div class="game-head">
+          <h3>🔢 Zahlen raten</h3>
+          <p class="game-stats">Versuche: <b id="guess-tries">0</b> · Rekord: <b id="guess-best">–</b></p>
+        </div>
+        <p class="game-help">Der Roboter denkt sich eine Zahl von 1 bis 100. Rate sie!</p>
+        <form id="guess-form" class="guess-form">
+          <input id="guess-input" type="number" min="1" max="100" inputmode="numeric" placeholder="1–100" required aria-label="Deine Zahl">
+          <button class="btn">Raten</button>
+        </form>
+        <p class="guess-robot" id="guess-msg" aria-live="polite">🤖 Ich habe mir eine Zahl ausgedacht …</p>
+        <div class="guess-history" id="guess-history"></div>
+        <button class="btn ghost" id="guess-new">Neue Zahl</button>
+      </div>
     </section>
 
     <!-- Chat & Gruppen (eingeloggt: Admin, Team, Kinder) -->
@@ -433,5 +501,6 @@
 
   <div id="toast" class="toast"></div>
   <script src="app.js"></script>
+  <script src="games.js"></script>
 </body>
 </html>

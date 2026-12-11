@@ -66,6 +66,7 @@ function show(view) {
   if (view === 'admin') loadUsers();
   if (view === 'chat') startChat(); else stopChat();
   if (view === 'mail') loadMail();
+  if (view !== 'games' && window.stopGames) window.stopGames();
 }
 $$('[data-view]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); show(b.dataset.view); }));
 
